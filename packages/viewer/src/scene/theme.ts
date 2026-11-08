@@ -6,14 +6,14 @@ export interface SceneTheme {
   panel: string;
   line: string;
   lineMain: string;
+  /** Cross-repository lines read stronger through width and brightness, never through colour. */
+  lineStrong: string;
   text: string;
   textDim: string;
   accent: string;
   warn: string;
   fail: string;
   agent: string;
-  resource: string;
-  grid: string;
   style: number;
   glow: number;
   ghost: number;
@@ -22,39 +22,37 @@ export interface SceneTheme {
 
 export const THEMES: Record<"dark" | "light", SceneTheme> = {
   dark: {
-    ground: "#050e17",
-    plate: "#071722",
-    panel: "#091e2b",
-    line: "#376675",
-    lineMain: "#6097a8",
-    text: "#e5f6ff",
-    textDim: "#a9c7d3",
-    accent: "#43deec",
-    warn: "#ffbd66",
-    fail: "#ff8190",
-    agent: "#69ebbd",
-    resource: "#ffbd66",
-    grid: "#143545",
+    ground: "#08090b",
+    plate: "#0c0e11",
+    panel: "#14171c",
+    line: "#3a3f47",
+    lineMain: "#515862",
+    lineStrong: "#7f8894",
+    text: "#efece6",
+    textDim: "#a9acb0",
+    accent: "#9ac1f0",
+    warn: "#ffcb47",
+    fail: "#ff4438",
+    agent: "#efece6",
     style: 0,
-    glow: 1.55,
+    glow: 1.2,
     // How far surroundings recede behind a cutaway, and the strength of the part shadow.
-    ghost: 0.19,
+    ghost: 0.1,
     shadow: 0.58,
   },
   light: {
-    ground: "#eaf2f5",
-    plate: "#f8fcfd",
+    ground: "#eef0f2",
+    plate: "#f7f8f9",
     panel: "#ffffff",
-    line: "#6d929f",
-    lineMain: "#456e7d",
-    text: "#102d39",
-    textDim: "#486572",
-    accent: "#007581",
-    warn: "#8c5300",
-    fail: "#bd334f",
-    agent: "#167551",
-    resource: "#8c5300",
-    grid: "#c8dce3",
+    line: "#a4acb6",
+    lineMain: "#6b7581",
+    lineStrong: "#3f4a56",
+    text: "#14171c",
+    textDim: "#4d5763",
+    accent: "#1c5fa8",
+    warn: "#8a5a00",
+    fail: "#c2202c",
+    agent: "#14171c",
     style: 0,
     glow: 1,
     ghost: 0.4,
@@ -63,8 +61,8 @@ export const THEMES: Record<"dark" | "light", SceneTheme> = {
 };
 
 const accents = {
-  dark: { atlas: "#43deec", tracer: "#ffbd66", radar: "#ff8190", sonar: "#69ebbd" },
-  light: { atlas: "#007581", tracer: "#8c5300", radar: "#bd334f", sonar: "#167551" },
+  dark: { atlas: "#9ac1f0", tracer: "#f5a742", radar: "#c5a3ff", sonar: "#54d6a6" },
+  light: { atlas: "#1c5fa8", tracer: "#8a5200", radar: "#6b3fc4", sonar: "#0a6b4f" },
 } as const;
 const styles: Record<Eye, number> = { atlas: 0, tracer: 1, radar: 2, sonar: 3 };
 const eyeThemes = Object.fromEntries(
@@ -81,13 +79,3 @@ const eyeThemes = Object.fromEntries(
 
 /** Cached eye palettes change the reading of the map without moving its architecture. */
 export const sceneTheme = (theme: "dark" | "light", eye: Eye): SceneTheme => eyeThemes[theme][eye];
-
-/** A repository keeps its identity across scopes and eyes. */
-export function repositoryColor(id: string, light: boolean): string {
-  const colors = light
-    ? ["#007581", "#3663a3", "#167551", "#8c5300"]
-    : ["#43deec", "#8ab7ff", "#69ebbd", "#ffbd66"];
-  let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return colors[hash % colors.length] as string;
-}

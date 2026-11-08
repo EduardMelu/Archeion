@@ -7,12 +7,17 @@ import { scopeKey, useStore } from "../store";
 
 export const PART_SIZE = { w: 216, h: 76 };
 
-/** Boxes fit their names, within limits, so fewer labels need cutting. */
+/** Boxes fit their names and technology, within limits, so fewer labels need cutting. */
 function nodeSize(index: GraphIndex, node: ScopeGraph["nodes"][number]) {
-  const length = index.parts.get(node.part)?.name.length ?? 0;
+  const part = index.parts.get(node.part);
+  const length = part?.name.length ?? 0;
+  const detail = (part?.tech ?? part?.kind ?? "").length;
   return node.type === "stub"
     ? { w: Math.min(190, Math.max(104, length * 7.4 + 28)), h: 34 }
-    : { w: Math.min(300, Math.max(200, length * 12.5 + 28)), h: PART_SIZE.h };
+    : {
+        w: Math.min(340, Math.max(200, Math.max(length * 9.2 + 26, detail * 7.4) + 60)),
+        h: PART_SIZE.h,
+      };
 }
 
 export interface LayoutRequest {
@@ -52,7 +57,7 @@ function runElk(index: GraphIndex, graph: ScopeGraph): Promise<CachedLayout> {
 }
 
 // Bump when node sizes or routing options change, so older cached positions are not reused.
-const LAYOUT_VERSION = 4;
+const LAYOUT_VERSION = 6;
 const cacheKey = (workspace: string, scope: string | null) =>
   `v${LAYOUT_VERSION}|${workspace}|${scopeKey(scope)}`;
 

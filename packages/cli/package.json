@@ -1,6 +1,6 @@
 {
   "name": "archeion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generate and explore an architecture map from reviewed knowledge and code evidence.",
   "license": "MIT",
   "author": "Eduard Melu",
@@ -45,6 +45,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@archeion/core": "0.1.0"
+    "@archeion/core": "0.2.0"
   }
 }

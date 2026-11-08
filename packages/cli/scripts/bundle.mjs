@@ -42,7 +42,12 @@ cpSync(new URL("../core/grammars/", root), new URL("grammars/", dist), {
 for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
   cpSync(new URL(`../../${file}`, root), new URL(file, dist));
 }
-const guides = ["AGENT-ONBOARDING.md", "KNOWLEDGE-FORMAT.md", "EXTRACTION-COVERAGE.md"];
+const guides = [
+  "AGENT-ONBOARDING.md",
+  "KNOWLEDGE-FORMAT.md",
+  "EXTRACTION-COVERAGE.md",
+  "UPGRADING.md",
+];
 mkdirSync(new URL("docs/", dist));
 for (const file of guides) {
   cpSync(new URL(`../../docs/${file}`, root), new URL(`docs/${file}`, dist));

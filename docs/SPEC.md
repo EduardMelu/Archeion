@@ -8,7 +8,9 @@ This specification describes the product contract. Implementation coverage and l
 
 Architects struggle to understand how projects connect, which external Azure resources they use, and how data moves through a platform spread across repositories. The knowledge is scattered across code, configuration, deployment definitions, and documentation.
 
-Archeion puts that structure on one explorable map. Architects are the primary audience. Developers use the same map to find implementations, discover existing capabilities, and inspect changes.
+Archeion puts that structure on one explorable map for architects, reviewers, developers, and technical product owners. They use different levels of detail to understand responsibilities, find implementations, discover existing capabilities, and inspect changes. The system may be built by people, coding agents, or both; using agents is optional.
+
+The [accepted product direction](../knowledge/product-direction-review.md) refines the next work toward precise endpoint tracing, architecture review, and contextual reuse. The eye requirements below describe the existing POC scope and do not establish that those improvements have shipped.
 
 The principal questions are:
 
@@ -37,7 +39,7 @@ flowchart LR
 
 The graph contains the architecture knowledge needed for exploration. Zoom, eye switching, search, and prepared-flow playback make no LLM calls. Ordinary graph builds also work without fresh LLM calls.
 
-Agents assist with drafting and maintaining committed knowledge. That assistance happens before the viewer consumes the generated graph.
+People maintain committed knowledge alongside the code; agents may assist with drafting and updates. That optional assistance happens before the viewer consumes the generated graph.
 
 ## 3. Domain boundaries
 
@@ -86,9 +88,21 @@ See the [design system](../DESIGN.md) for visual direction, interaction paramete
 
 Show structure: parts, responsibilities, boundaries, external resources, and connections. It is the entry point for understanding a system and exploring its internals.
 
+Keep additive change cues and collapsed-parent change summaries visible in Atlas
+without dimming ordinary structure. Detailed review remains in Radar.
+
 The map must support the architect's cross-project and Azure-resource scenario, rather than only representing a repository's folder tree.
 
 ### 5.3 Tracer
+
+Browse individual supported HTTP requests by method/path and mapped caller. Show
+the reviewed target, each matching endpoint candidate, paired source evidence,
+and explicit matched, target-known, ambiguous, or unresolved state. Selecting a
+matched request can play one supported hop; other states must not imply a unique
+destination. Request-specific downstream execution is not established by a
+module's resource dependencies.
+
+Keep Requests and Prepared flows available as separate Tracer views.
 
 Play prepared flows through map connections, with hop-by-hop animation, captions, and user control over playback. Flow steps must expose their underlying connections and evidence. Unresolved steps remain visible as gaps.
 
@@ -99,6 +113,11 @@ The references propose a persistent tinted path and parallel token split/merge. 
 ### 5.4 Radar
 
 Show changes and their connected context. Include committed changes and clearly labeled uncommitted local work, captured when the CLI rebuilds the graph. A newly added module or dependency swap must be discoverable through that view.
+
+Lead with explainable findings about dependency choices, added or removed
+responsibilities, unmapped changes, and unresolved request evidence. Distinguish
+comparison-backed changes from current evidence gaps; neither an unsupported
+parser pattern nor a connected neighbour proves a newly introduced defect.
 
 Default to comparing current work with the point where the branch split from the repository's configured default branch. Display each repository's comparison baseline and allow another Git reference. Do not assume every repository has a branch named `main`.
 
@@ -112,15 +131,22 @@ Changes hidden inside collapsed parts remain represented by parent summaries. Co
 
 Search the prepared descriptions of responsibilities, capabilities, technologies, and reuse. Show matching parts and enough context to understand what is already provided.
 
+For a selected responsibility, show existing reusable providers supported by
+declared connections or exact shared topics, with their actual reuse guidance.
+Reveal these providers on the map without requiring keywords. Shared topics are
+context to review; they do not establish equivalent responsibilities or duplication.
+
 Matches inside collapsed parts remain visible through parent summaries. Users can drill into the matching capability and inspect its supporting evidence.
 
 The duplicate-module scenario tests whether existing responsibilities are discoverable. Automatic semantic duplicate detection has not been agreed. Precise ranking and visual ping effects from the references remain design proposals.
 
 ## 6. Knowledge lifecycle and resource evidence
 
-For first-time setup, a coding agent prepares knowledge folders from code and CLI findings. The owner reviews the architecture draft before it becomes committed knowledge.
+For first-time setup, a person or coding agent prepares knowledge folders from code and CLI findings. The responsible reviewer checks the architecture draft before it becomes accepted knowledge.
 
-When an agent adds or changes a module, dependency, API, or flow, it proposes relevant knowledge edits in the same change. Code and architecture descriptions are reviewed together. The CLI extracts supported facts, checks consistency, and rebuilds the graph.
+When a person or agent changes a responsibility, dependency, API, resource connection, or flow, the contributor proposes affected knowledge edits in the same change. Code and architecture descriptions are reviewed together. Leave unrelated notes alone and do not manually duplicate facts already supplied by supported extraction. The CLI extracts supported facts, checks consistency, and rebuilds the graph.
+
+An implementation change and the reviewed architectural intent may disagree. Preserve that disagreement for review; changing documentation to match the code does not itself authorize the architectural change. Optional LLM authoring should inspect affected code and relevant knowledge instead of repeatedly summarizing the whole system.
 
 The first version obtains Azure-resource knowledge from repository code, configuration, infrastructure definitions, and reviewed declarations. Reviewed entries can describe resources whose definitions live elsewhere. Direct Azure-account discovery is deferred. Unsupported or missing evidence remains visible; absence from a parser's results does not establish absence from the system.
 

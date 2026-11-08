@@ -47,17 +47,15 @@ export function StatusBar({ onIssues }: { onIssues: () => void }) {
             : `${index.graph.diagnostics.length} issues`}
         </button>
       ) : null}
-      <span className={s.statusMeta}>
+      <span
+        className={s.statusMeta}
+        title={repos
+          .map((r) => `${r.id}@${shortSha(r.head)}${localRepos.has(r.id) ? "+local" : ""}`)
+          .join("\n")}
+      >
         {age(info?.builtAt, now)}
         {info?.watch ? " · watching" : ""}
       </span>
-      {repos.length > 0 ? (
-        <span className={s.statusMeta}>
-          {repos
-            .map((r) => `${r.id}@${shortSha(r.head)}${localRepos.has(r.id) ? "+local" : ""}`)
-            .join(" · ")}
-        </span>
-      ) : null}
     </footer>
   );
 }

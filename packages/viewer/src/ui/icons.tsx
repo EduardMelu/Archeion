@@ -1,4 +1,29 @@
+import type { Part } from "@archeion/core/contracts";
 import type { ReactNode } from "react";
+import { KIND_GLYPHS } from "../logic/kindGlyphs";
+
+/** What a part is, as the same drawn shape the map uses. */
+export function KindIcon({ kind, size = 16 }: { kind: Part["kind"]; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+      style={{ flex: "none" }}
+    >
+      {KIND_GLYPHS[kind].map((line) => {
+        const points = line.join(" ");
+        return <polyline key={points} points={points} />;
+      })}
+    </svg>
+  );
+}
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -39,17 +64,6 @@ export const Next = () => (
 export const Restart = () => (
   <Icon>
     <path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3 2.5v3h3" />
-  </Icon>
-);
-export const Sun = () => (
-  <Icon>
-    <circle cx="8" cy="8" r="3" />
-    <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13" />
-  </Icon>
-);
-export const Moon = () => (
-  <Icon>
-    <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z" />
   </Icon>
 );
 export const Plus = () => (

@@ -25,7 +25,7 @@ declare global {
   }
 }
 
-async function ready(page: Page, url = PLATFORM) {
+async function ready(page: Page, url = PLATFORM, parts = true) {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   // Three reports a shader that fails to compile through console.error, and draws nothing.
@@ -46,6 +46,12 @@ async function ready(page: Page, url = PLATFORM) {
     );
   });
   await page.waitForTimeout(300);
+  // The map opens alone; these checks drive the outline, its keyboard-reachable counterpart.
+  if (parts) {
+    await page.getByRole("button", { name: "Parts", exact: true }).click();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await settled(page);
+  }
   return problems;
 }
 
@@ -102,6 +108,7 @@ test.describe("O1: the tool's own map", () => {
     await expect(
       inspector(page)
         .getByText(/packages\/viewer\/src\/scene\/MapCanvas\.tsx/)
+        .filter({ visible: true })
         .first(),
     ).toBeVisible();
     expect(problems).toEqual([]);
@@ -116,7 +123,7 @@ test("every shader compiles and every eye draws without a console error", async 
     await page.keyboard.press(key);
     await page.waitForTimeout(250);
   }
-  await page.getByRole("button", { name: "Use the light theme" }).click();
+  await openOption(page, "Use the light theme");
   await page.waitForTimeout(250);
   expect(problems).toEqual([]);
   // A failed shader still reports draw calls, so also prove part frames reached the screen.
@@ -130,7 +137,7 @@ test("every shader compiles and every eye draws without a console error", async 
 test.describe("A1 and A2: a platform across repositories", () => {
   test("projects, connections, and Azure resources are inspectable together", async ({ page }) => {
     await ready(page);
-    await expect(page.getByText(/in 3 repos/)).toBeVisible();
+    await expect(page.getByText(/3 repos/)).toBeVisible();
     for (const name of [
       "Storefront",
       "Orders service",
@@ -150,7 +157,7 @@ test.describe("A1 and A2: a platform across repositories", () => {
     await clickPart(page, "customer-comms");
     await expect(crumbs(page)).toContainText("Customer communications");
     await outline(page).getByRole("button", { name: "Invoice PDF rendering" }).click();
-    await expect(inspector(page).getByText("Orders API", { exact: true })).toBeVisible();
+    await expect(inspector(page).getByText("Test backend", { exact: true })).toBeVisible();
     await outline(page).getByRole("button", { name: "Email notifications" }).click();
     await expect(inspector(page).getByText("Fulfilment worker", { exact: true })).toBeVisible();
   });
@@ -167,7 +174,7 @@ test.describe("A1 and A2: a platform across repositories", () => {
     await expect(panel.getByRole("button", { name: /published by\s*Order events/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: /consumed by\s*Order intake/ })).toBeVisible();
     await openEvidence(page);
-    await expect(panel.getByText(/^orders-api:infra\/main\.json/).first()).toBeVisible();
+    await expect(panel.getByText(/^backend:infra\/main\.json/).first()).toBeVisible();
     await expect(
       panel.getByText(/fulfilment-worker:src\/Fulfilment\.Worker\/appsettings\.json/).first(),
     ).toBeVisible();
@@ -212,7 +219,7 @@ test.describe("A3: internals without losing context", () => {
     await settled(page);
     // Coming back keeps the part selected, so the place you were stays marked.
     await expect(inspector(page).getByRole("heading", { name: "Orders service" })).toBeVisible();
-    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    await crumbs(page).getByRole("button").first().click();
     await settled(page);
     const overview = await page.evaluate(() => window.__archeion.camera());
     expect(overview.zoom).toBeCloseTo(home.zoom, 2);
@@ -254,11 +261,11 @@ test.describe("A3: internals without losing context", () => {
     await settled(page);
     await expect(crumbs(page).getByRole("button", { name: "Orders service" })).toHaveCount(0);
     await expect(inspector(page).getByRole("heading", { name: "Orders service" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
 
     await clickPart(page, "orders-service");
     await settled(page);
-    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    await crumbs(page).getByRole("button").first().click();
     await settled(page);
     await expect(inspector(page)).toHaveCount(0);
     expect((await page.evaluate(() => window.__archeion.camera())).zoom).toBeCloseTo(home.zoom, 2);
@@ -318,10 +325,10 @@ test.describe("A3: internals without losing context", () => {
     }));
     const accents: string[] = [];
     for (const [key, eye, color] of [
-      ["1", "atlas", "#43deec"],
-      ["2", "tracer", "#ffbd66"],
-      ["3", "radar", "#ff8190"],
-      ["4", "sonar", "#69ebbd"],
+      ["1", "atlas", "#9ac1f0"],
+      ["2", "tracer", "#f5a742"],
+      ["3", "radar", "#c5a3ff"],
+      ["4", "sonar", "#54d6a6"],
     ] as const) {
       await page.keyboard.press(key);
       await page.waitForTimeout(150);
@@ -400,22 +407,25 @@ test.describe("T1: following a prepared flow", () => {
   }) => {
     const problems = await ready(page);
     await page.keyboard.press("2");
+    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
     await page.getByRole("button", { name: /Customer places an order/ }).click();
     const playback = page.getByRole("group", { name: "Flow playback" });
-    const routes = page.getByRole("region", { name: "Flow routes" });
     await expect(playback.getByText("The checkout page submits the order")).toBeVisible();
     await expect(playback).toContainText("1/10");
-    await expect(routes.getByText("Prepared architecture flow · not live traffic")).toBeVisible();
-    await expect(routes.getByRole("button", { name: "Pause flow", exact: true })).toBeVisible();
 
     // Choosing a flow hands focus to playback, so Space pauses it.
     await expect(playback.getByRole("button", { name: "Pause" })).toBeFocused();
     await page.keyboard.press(" ");
     await expect(playback.getByRole("button", { name: "Play" })).toBeVisible();
-    await expect(routes.getByRole("button", { name: "Play flow", exact: true })).toBeVisible();
     const paused = await playback.textContent();
     await page.waitForTimeout(1800);
     expect(await playback.textContent()).toBe(paused);
+
+    // The list steps aside for playback, and comes back with its steps on request.
+    const routes = page.getByRole("region", { name: "Flow routes" });
+    await expect(routes).toHaveCount(0);
+    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
+    await expect(routes.getByText("Prepared architecture flow · not live traffic")).toBeVisible();
 
     // Next moves one hop; a hop inside one project plays at that project's scope.
     await page.keyboard.press("ArrowRight");
@@ -432,7 +442,7 @@ test.describe("T1: following a prepared flow", () => {
     await expect(
       page
         .getByRole("region", { name: "Connection" })
-        .getByText("orders-api:src/Orders.Api/Events/OrderEvents.cs:5"),
+        .getByText("backend:src/Fixture.Backend/Events/OrderEvents.cs:5"),
     ).toBeVisible();
 
     // A broken step remains visible.
@@ -449,6 +459,7 @@ test.describe("T1: following a prepared flow", () => {
   test("auto-plays and stops at the end", async ({ page }) => {
     await ready(page);
     await page.keyboard.press("2");
+    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
     await page.getByRole("button", { name: /Customer downloads an invoice/ }).click();
     const playback = page.getByRole("group", { name: "Flow playback" });
     await expect(playback).toContainText("3/3", { timeout: 20_000 });
@@ -469,6 +480,7 @@ test.describe("T1: following a prepared flow", () => {
     expect(await page.evaluate(() => window.__archeion.camera())).toEqual(end);
 
     await page.keyboard.press("2");
+    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
     await page.getByRole("button", { name: /Customer places an order/ }).click();
     await expect(page.getByRole("group", { name: "Flow playback" })).toContainText(
       "The checkout page submits the order",
@@ -491,28 +503,26 @@ test.describe("R1, R2, R3: Radar", () => {
     const row = (name: string) => panel.getByRole("button", { name: new RegExp(`^${name}`) });
     await expect(row("Checkout")).toContainText("local");
     await expect(row("Email notifications")).toContainText("local");
-    await expect(row("Refunds")).toContainText("new");
-    await expect(row("Refunds")).toContainText("committed");
-    await expect(row("Storefront")).toContainText("agent trailer");
-    await expect(panel.getByText("@emotion/react")).toBeVisible();
-    await expect(panel.getByText("styled-components")).toBeVisible();
-    await expect(panel.getByText("removed, was 6.1.0")).toBeVisible();
-    await expect(panel.getByText("orders-api:tools-note.md")).toBeVisible();
-    await expect(page.getByText(/6 parts changed/)).toBeVisible();
+    await expect(row("New mapped responsibility: Refunds")).toContainText("+");
+    await expect(row("Storefront")).toContainText("agent");
+    await expect(panel.getByText("@emotion/react", { exact: true })).toBeVisible();
+    await expect(panel.getByText("styled-components", { exact: true })).toBeVisible();
+    await expect(panel.getByText("backend:tools-note.md", { exact: true }).last()).toBeVisible();
+    await expect(page.getByText(/6 changed/)).toBeVisible();
   });
 
   test("a change inside a collapsed part is summarised, and drilling in reaches it", async ({
     page,
   }) => {
     await ready(page);
-    await page.keyboard.press("3");
     const row = outline(page).getByRole("button", { name: /^Orders service/ });
-    await expect(row).toContainText("2 changed inside");
+    await expect(row).toContainText("2 changed");
     await clickPart(page, "orders-service");
     await expect(outline(page).getByRole("button", { name: /^Refunds/ })).toContainText("new");
+    await page.keyboard.press("3");
     await clickPart(page, "refunds");
     await expect(
-      inspector(page).getByText("src/Orders.Api/Refunds/RefundsClient.cs").first(),
+      inspector(page).getByText("src/Fixture.Backend/Refunds/RefundsClient.cs").first(),
     ).toBeVisible();
   });
 
@@ -521,8 +531,9 @@ test.describe("R1, R2, R3: Radar", () => {
   }) => {
     await ready(page);
     await page.keyboard.press("3");
-    await page.getByRole("button", { name: /^Legacy export/ }).click();
+    await page.getByRole("button", { name: "Responsibility removed: Legacy export" }).click();
     await expect(inspector(page).getByText(/no place on the current map/)).toBeVisible();
+    await page.getByText("Comparison details", { exact: true }).click();
     await expect(page.getByText(/not proven impact/)).toBeVisible();
   });
 
@@ -564,10 +575,10 @@ test.describe("S1: finding what already exists", () => {
     await expect(panel.getByRole("button", { name: /Email notifications/ })).toBeVisible();
 
     await panel.getByText("Filter by repository or topic", { exact: true }).click();
-    await repositories.getByRole("button", { name: "Orders API", exact: true }).click();
+    await repositories.getByRole("button", { name: "Test backend", exact: true }).click();
     await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: /Email notifications/ })).toHaveCount(0);
-    await repositories.getByRole("button", { name: "Orders API", exact: true }).click();
+    await repositories.getByRole("button", { name: "Test backend", exact: true }).click();
 
     await categories.getByRole("button", { name: "Resources", exact: true }).click();
     await expect(panel.getByRole("button", { name: /Order bus/ })).toBeVisible();
@@ -577,8 +588,6 @@ test.describe("S1: finding what already exists", () => {
     await expect(inspector(page).getByRole("heading", { name: "Order bus" })).toBeVisible();
     await expect(inspector(page).getByText("Azure resource", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Filter by keyword")).toHaveValue("");
-    await panel.getByText("How discovery works", { exact: true }).click();
-    await expect(panel.getByText(/no regex or AI calls/)).toBeVisible();
   });
 
   test("finds a capability inside a collapsed part, with reuse and evidence", async ({ page }) => {
@@ -590,12 +599,9 @@ test.describe("S1: finding what already exists", () => {
 
     const panel = page.getByRole("region", { name: "Capability catalog" });
     await expect(panel.getByRole("heading", { name: "1 part", exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toContainText(
+    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toHaveAttribute(
+      "title",
       /Call InvoicePdfRenderer/,
-    );
-    await expect(panel.getByText("Customer communications", { exact: true })).toBeVisible();
-    await expect(outline(page).getByRole("button", { name: /^Customer/ })).toContainText(
-      "1 match inside",
     );
 
     // Following the summary inward from the map.
@@ -613,9 +619,7 @@ test.describe("S1: finding what already exists", () => {
     await page.keyboard.press("4");
     const panel = page.getByRole("region", { name: "Capability catalog" });
     await page.getByLabel("Filter by keyword").fill("quantum teleportation");
-    await expect(
-      panel.getByText("No documented part matches these filters. Try a broader view."),
-    ).toBeVisible();
+    await expect(panel.getByText("No documented match.")).toBeVisible();
     await panel.getByRole("button", { name: "Clear filters" }).click();
     await expect(page.getByLabel("Filter by keyword")).toHaveValue("");
     await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toBeVisible();
@@ -626,7 +630,11 @@ test.describe("S1: finding what already exists", () => {
     await page.keyboard.press("4");
     const before = await page.evaluate(() => window.__archeion.screenOf("order-bus"));
     await page.getByLabel("Filter by keyword").fill("email");
-    await expect(outline(page).getByRole("button", { name: /^Customer/ })).toContainText("match");
+    await expect(
+      page
+        .getByRole("region", { name: "Capability catalog" })
+        .getByRole("button", { name: /Email notifications/ }),
+    ).toBeVisible();
     await page.getByLabel("Filter by keyword").fill("database");
     await expect(
       page
@@ -653,10 +661,12 @@ test.describe("O2: exploration stays local", () => {
     await clickPart(page, "orders-service");
     await page.keyboard.press("Escape");
     await page.keyboard.press("2");
+    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
     await page.getByRole("button", { name: /Customer downloads an invoice/ }).click();
     await page.waitForTimeout(800);
     await page.keyboard.press("3");
     await page.keyboard.press("4");
+    await page.getByRole("button", { name: "Catalog", exact: true }).click();
     await page.getByLabel("Filter by keyword").fill("send email");
     await page.waitForTimeout(300);
     expect(external).toEqual([]);
@@ -748,7 +758,7 @@ test.describe("M1: saved investigations", () => {
 
     // Changing that module's code locally, with its description untouched, is noticed.
     appendFileSync(
-      path.join(platform, "orders-api/src/Orders.Api/Payments/PaymentsClient.cs"),
+      path.join(platform, "backend/src/Fixture.Backend/Payments/PaymentsClient.cs"),
       "\n// A later local edit.\n",
     );
     await rebuild(page);
@@ -865,7 +875,7 @@ test.describe("Watch mode and layout continuity", () => {
   }) => {
     const scratch = mkdtempSync(path.join(tmpdir(), "archeion-watch-"));
     const workspace = path.join(scratch, "platform");
-    cpSync(new URL("../fixtures/platform/", import.meta.url), workspace, { recursive: true });
+    cpSync(new URL("../test/fixtures/platform/", import.meta.url), workspace, { recursive: true });
     const port = 4319;
     const child = spawn(
       process.execPath,
@@ -917,13 +927,9 @@ test.describe("Watch mode and layout continuity", () => {
       for (const [id, box] of Object.entries(before ?? {})) expect(after?.[id]).toEqual(box);
       expect(after?.["fraud-screening"]).toBeDefined();
 
-      await expect(
-        page.getByRole("status").filter({ hasText: "placed in free space" }),
-      ).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "placed" })).toBeVisible();
       await page.getByRole("button", { name: "Rearrange" }).click();
-      await expect(
-        page.getByRole("status").filter({ hasText: "placed in free space" }),
-      ).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "placed" })).toHaveCount(0);
 
       // A broken edit keeps the last usable map and says so.
       writeFileSync(path.join(workspace, ".archeion/workspace.yaml"), "archeion: nonsense\n");
@@ -975,22 +981,23 @@ test.describe("Adaptive quality", () => {
 test.describe("Light theme and visual checks", () => {
   test("the theme toggles, persists, and stays in step with the canvas", async ({ page }) => {
     await ready(page);
-    await page.getByRole("button", { name: "Use the light theme" }).click();
+    await openOption(page, "Use the light theme");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await page.getByRole("button", { name: "Use the dark theme" }).click();
+    await openOption(page, "Use the dark theme");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 
   test("controlled captures stay stable", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await ready(page);
+    await ready(page, PLATFORM, false);
     await page.waitForTimeout(800);
     const masks = [page.locator("footer")];
     await expect(page).toHaveScreenshot("atlas-dark.png", { mask: masks });
 
-    await outline(page).getByRole("button", { name: "Orders service", exact: true }).click();
+    await clickPart(page, "orders-service");
+    await page.mouse.move(2, 2);
     await page.waitForTimeout(800);
     await expect(page).toHaveScreenshot("cutaway-dark.png", { mask: masks });
   });

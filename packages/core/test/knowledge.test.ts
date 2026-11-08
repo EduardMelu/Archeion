@@ -62,6 +62,110 @@ describe("reading knowledge", () => {
     const k = parseKnowledge("r", [system("parts: [unterminated")]);
     expect(k.diagnostics[0]?.code).toBe("invalid-map");
   });
+
+  it("reports an unknown map section instead of silently dropping its declarations", () => {
+    const k = parseKnowledge("r", [system("partz:\n  a:\n    kind: module")]);
+    expect(k.parts).toEqual([]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({
+        code: "invalid-map",
+        file: ".archeion/system.md",
+        line: 12,
+        message: expect.stringContaining("partz"),
+      }),
+    ]);
+  });
+
+  it.each([
+    ["null root", "null"],
+    ["scalar root", "a module"],
+    ["list root", "- module"],
+    ["list of parts", "parts:\n  - kind: module"],
+    ["list of contributions", "contributes:\n  - code: ['src/**']"],
+    ["scalar links", "links: a uses b"],
+    ["empty part id", 'parts:\n  "":\n    kind: module'],
+    ["empty contribution id", 'contributes:\n  "":\n    code: ["src/**"]'],
+  ])("reports a malformed %s without throwing", (_name, map) => {
+    const k = parseKnowledge("r", [system(map)]);
+    expect(k.parts).toEqual([]);
+    expect(k.links).toEqual([]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({ code: "invalid-map", file: ".archeion/system.md", line: 12 }),
+    ]);
+  });
+
+  it("reports unknown flow fields instead of dropping steps written under a typo", () => {
+    const k = parseKnowledge("r", [
+      {
+        path: ".archeion/flows/f.md",
+        content:
+          "---\nid: f\nname: F\n---\n```archeion\nsteps: []\nstepz:\n  - a uses b | Use B\n```\n",
+      },
+    ]);
+    expect(k.flows).toEqual([]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({
+        code: "invalid-flow",
+        file: ".archeion/flows/f.md",
+        line: 6,
+        message: expect.stringContaining("stepz"),
+      }),
+    ]);
+  });
+
+  it("rejects an explicitly unsupported knowledge version", () => {
+    const k = parseKnowledge("r", [system("parts: {}", "archeion: 2\nid: r\nname: R")]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({
+        code: "invalid-frontmatter",
+        file: ".archeion/system.md",
+        line: 1,
+        message: expect.stringContaining("archeion"),
+      }),
+    ]);
+  });
+
+  it("rejects extra flow blocks rather than ignoring part of the prepared journey", () => {
+    const k = parseKnowledge("r", [
+      {
+        path: ".archeion/flows/f.md",
+        content:
+          "---\nid: f\nname: F\n---\n```archeion\nsteps: []\n```\n\n```archeion\nsteps:\n  - a uses b | Use B\n```\n",
+      },
+    ]);
+    expect(k.flows).toEqual([]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({ code: "invalid-flow", file: ".archeion/flows/f.md", line: 1 }),
+    ]);
+  });
+
+  it.each([
+    ["null root", "null"],
+    ["scalar root", "a journey"],
+    ["list root", "- a calls b"],
+    ["scalar steps", "steps: a calls b"],
+    ["missing steps", "{}"],
+    ["broken YAML", "steps: [unterminated"],
+  ])("reports malformed flow %s without throwing", (_name, block) => {
+    const k = parseKnowledge("r", [
+      {
+        path: ".archeion/flows/f.md",
+        content: `---\nid: f\nname: F\n---\n\`\`\`archeion\n${block}\n\`\`\`\n`,
+      },
+    ]);
+    expect(k.flows).toEqual([]);
+    expect(k.diagnostics).toEqual([
+      expect.objectContaining({ code: "invalid-flow", file: ".archeion/flows/f.md", line: 6 }),
+    ]);
+  });
+
+  it("preserves minimal version-one declarations and custom Markdown metadata", () => {
+    const k = parseKnowledge("r", [
+      system("parts:\n  a:\n    kind: module", "archeion: 1\nid: r\nname: R\ncustom: retained"),
+    ]);
+    expect(k.diagnostics).toEqual([]);
+    expect(k.parts[0]).toMatchObject({ id: "a", name: "A", kind: "module", does: "", code: [] });
+  });
 });
 
 describe("budgets", () => {

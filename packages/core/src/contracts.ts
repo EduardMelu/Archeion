@@ -87,6 +87,34 @@ export const connectionSchema = z.strictObject({
   evidence: z.array(evidenceSchema),
 });
 
+export const httpRouteSchema = z.strictObject({
+  part: text,
+  method: text,
+  path: text,
+  evidence: z.array(evidenceSchema),
+});
+
+export const httpEndpointSchema = z.strictObject({
+  id: text,
+  method: text,
+  path: text,
+  owners: z.array(text),
+  evidence: z.array(evidenceSchema),
+});
+
+export const httpRequestSchema = z.strictObject({
+  id: text,
+  from: text.nullable(),
+  method: text,
+  path: text,
+  target: text.nullable(),
+  resolution: z.enum(["matched", "target-known", "ambiguous", "unresolved"]),
+  reason: text.nullable(),
+  caller: evidenceSchema,
+  routes: z.array(httpRouteSchema),
+  connection: text.nullable(),
+});
+
 export const flowStepSchema = z.strictObject({
   from: text,
   to: text,
@@ -246,6 +274,8 @@ export const graphSchema = z.strictObject({
   repos: z.array(repoSchema),
   parts: z.array(partSchema),
   connections: z.array(connectionSchema),
+  requests: z.array(httpRequestSchema).default([]),
+  endpoints: z.array(httpEndpointSchema).default([]),
   flows: z.array(flowSchema),
   coverage: z.array(coverageSchema),
   comparison: comparisonSchema,
@@ -271,6 +301,9 @@ export type Evidence = z.infer<typeof evidenceSchema>;
 export type Dependency = z.infer<typeof dependencySchema>;
 export type Part = z.infer<typeof partSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
+export type HttpRoute = z.infer<typeof httpRouteSchema>;
+export type HttpEndpoint = z.infer<typeof httpEndpointSchema>;
+export type HttpRequest = z.infer<typeof httpRequestSchema>;
 export type Flow = z.infer<typeof flowSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
 export type Extractor = z.infer<typeof extractorSchema>;

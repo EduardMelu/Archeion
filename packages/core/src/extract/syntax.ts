@@ -93,8 +93,10 @@ function joinRoute(prefix: string, suffix: string): string {
     .join("/")}`;
 }
 
-function attributes(owner: Node): { name: string; argument: string | null; node: Node }[] {
-  const out: { name: string; argument: string | null; node: Node }[] = [];
+function attributes(
+  owner: Node,
+): { name: string; argument: string | null; hasArgument: boolean; node: Node }[] {
+  const out: { name: string; argument: string | null; hasArgument: boolean; node: Node }[] = [];
   for (const list of owner.namedChildren) {
     if (list?.type !== "attribute_list") continue;
     for (const attribute of list.namedChildren) {
@@ -104,7 +106,12 @@ function attributes(owner: Node): { name: string; argument: string | null; node:
         (c) => c?.type === "attribute_argument_list",
       );
       const argument = argumentList?.namedChildren[0]?.namedChildren[0];
-      out.push({ name, argument: csharpString(argument), node: attribute });
+      out.push({
+        name,
+        argument: csharpString(argument),
+        hasArgument: Boolean(argumentList?.namedChildren.length),
+        node: attribute,
+      });
     }
   }
   return out;
@@ -118,10 +125,39 @@ export function extractCSharp(parser: Parser, file: string, content: string): Ex
   const note = (node: Node, construct: string, message: string) =>
     unsupported.push({ extractor: "csharp", file, line: lineOfNode(node), construct, message });
 
+  // Group prefixes are unsupported. Keep known grouped receivers out of route matching
+  // instead of presenting their local path as an unprefixed endpoint.
+  const groupedReceivers = new Set<string>();
+  const isGroupedReceiver = (node: Node | null | undefined): boolean => {
+    if (!node) return false;
+    if (node.type === "identifier") return groupedReceivers.has(node.text);
+    if (node.type !== "invocation_expression") return false;
+    const fn = node.childForFieldName("function");
+    return (
+      fn?.type === "member_access_expression" &&
+      (fn.childForFieldName("name")?.text === "MapGroup" ||
+        isGroupedReceiver(fn.childForFieldName("expression")))
+    );
+  };
+  walk(tree.rootNode, (node) => {
+    if (node.type !== "variable_declarator") return;
+    const name = node.childForFieldName("name");
+    const initializer = node.namedChildren.find((child) => child && child.id !== name?.id);
+    if (name && isGroupedReceiver(initializer)) groupedReceivers.add(name.text);
+  });
+
   walk(tree.rootNode, (node) => {
     if (node.type === "class_declaration") {
       const className = node.childForFieldName("name")?.text ?? "";
       const classRoute = attributes(node).find((a) => a.name === "Route");
+      if (classRoute && classRoute.argument === null) {
+        note(
+          classRoute.node,
+          "Route",
+          "Controller route prefix is not a string literal; its endpoints are not claimed.",
+        );
+        return;
+      }
       const prefix = (classRoute?.argument ?? "").replace(
         "[controller]",
         className.replace(/Controller$/, "").toLowerCase(),
@@ -132,6 +168,14 @@ export function extractCSharp(parser: Parser, file: string, content: string): Ex
         for (const attribute of attributes(member)) {
           const method = CONTROLLER_ATTRIBUTES[attribute.name];
           if (!method) continue;
+          if (attribute.hasArgument && attribute.argument === null) {
+            note(
+              attribute.node,
+              attribute.name,
+              "Route path is not a string literal; this endpoint is not claimed.",
+            );
+            continue;
+          }
           facts.push({
             type: "route",
             file,
@@ -154,7 +198,13 @@ export function extractCSharp(parser: Parser, file: string, content: string): Ex
     const literal = csharpString(argument);
 
     if (MAP_METHODS[name]) {
-      if (literal === null) {
+      if (isGroupedReceiver(fn.childForFieldName("expression"))) {
+        note(
+          node,
+          name,
+          "The receiver is a route group whose prefix is unsupported; this endpoint is not claimed.",
+        );
+      } else if (literal === null) {
         note(node, name, "Route path is not a string literal.");
       } else {
         facts.push({
@@ -170,7 +220,7 @@ export function extractCSharp(parser: Parser, file: string, content: string): Ex
       note(
         node,
         "MapGroup",
-        "Route group prefixes are not resolved; routes in the group keep their local path.",
+        "Route group prefixes are not resolved; routes on known grouped receivers are not claimed.",
       );
     } else if (CLIENT_METHODS[name] && /http|client/i.test(receiver)) {
       if (literal === null) {

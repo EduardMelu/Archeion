@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { requestRebuild } from "../data/load";
-import { pathTo } from "../logic/graphIndex";
 import { type BrowseCategory, browse } from "../logic/search";
 import { motion } from "../scene/motion";
 import { useStore } from "../store";
-import { Close, Pause, Play, Restart } from "./icons";
+import { RadarInsights, ReuseInsights } from "./EyeInsights";
+import { Close, KindIcon, Play } from "./icons";
 import p from "./Panels.module.css";
 import { Frame, shortSha, WarnMark } from "./shared";
 import s from "./ui.module.css";
@@ -25,10 +25,17 @@ function FollowCurrentStep({ step }: { step: number | null }) {
 }
 
 export function TracerPanel() {
+  return (
+    <Frame title="Tracer" label="Flow routes" grow hideTitle>
+      <PreparedFlows />
+    </Frame>
+  );
+}
+
+function PreparedFlows() {
   const index = useStore((state) => state.index);
   const flowId = useStore((state) => state.flowId);
   const flowStep = useStore((state) => state.flowStep);
-  const playing = useStore((state) => state.playing);
   const { setFlow, goToStep, setPlaying } = useStore.getState();
   if (!index) return null;
   const flows = index.graph.flows;
@@ -37,15 +44,16 @@ export function TracerPanel() {
   const name = (id: string) => index.parts.get(id)?.name ?? id;
 
   return (
-    <Frame title="Flow routes" grow>
+    <>
       <FollowCurrentStep step={flowStep} />
       {flow ? (
         <div className={p.routeFocus}>
           <button type="button" className={p.textButton} onClick={() => setFlow(null)}>
             All flows
           </button>
-          <h3 className={p.panelName}>{flow.name}</h3>
-          {flow.does ? <p className={p.description}>{flow.does}</p> : null}
+          <h3 className={p.panelName} title={flow.does}>
+            {flow.name}
+          </h3>
           <div className={p.routeEnds}>
             <span>{flow.steps[0] ? name(flow.steps[0].from) : "No start"}</span>
             <span className={p.routeLine} aria-hidden="true" />
@@ -61,87 +69,55 @@ export function TracerPanel() {
               </span>
             </span>
           ) : null}
-          <div className={p.playback}>
-            <button
-              type="button"
-              className={p.primaryButton}
-              disabled={flow.steps.length === 0}
-              onClick={() => {
-                if (!playing && (flowStep === null || flowStep === flow.steps.length - 1))
-                  goToStep(0);
-                setPlaying(!playing);
-              }}
-            >
-              {playing ? <Pause /> : <Play />}
-              {playing ? "Pause flow" : "Play flow"}
-            </button>
-            <button
-              type="button"
-              className={s.iconButton}
-              aria-label="Restart flow"
-              disabled={flow.steps.length === 0}
-              onClick={() => {
-                goToStep(0);
-                setPlaying(!motion.reduced);
-              }}
-            >
-              <Restart />
-            </button>
-            <span className={p.stepCount}>
-              {flowStep === null ? "Ready" : `${flowStep + 1} / ${flow.steps.length}`}
-            </span>
-          </div>
         </div>
       ) : flows.length === 0 ? (
         <p className={p.empty}>
           This graph has no prepared routes yet. Connections remain available on the map.
         </p>
       ) : (
-        <>
-          <p className={p.intro}>Choose a journey. Follow data as it moves through the system.</p>
-          <ul className={p.routeList}>
-            {flows.map((item) => {
-              const gaps = item.steps.filter((step) => step.gap).length;
-              const destination = item.steps.at(-1);
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={p.routeCard}
-                    aria-current={item.id === flowId ? "true" : undefined}
-                    onClick={() => {
-                      setFlow(item.id);
-                      goToStep(0);
-                      setPlaying(!motion.reduced);
-                    }}
-                  >
-                    <span className={s.rowTitle}>
-                      <span>{item.name}</span>
-                      <Play />
+        <ul className={p.routeList}>
+          {flows.map((item) => {
+            const gaps = item.steps.filter((step) => step.gap).length;
+            const destination = item.steps.at(-1);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={p.routeCard}
+                  aria-current={item.id === flowId ? "true" : undefined}
+                  title={item.does}
+                  onClick={() => {
+                    // The list has done its job; the map and its player take over.
+                    useStore.setState({ railOpen: false });
+                    setFlow(item.id);
+                    goToStep(0);
+                    setPlaying(!motion.reduced);
+                  }}
+                >
+                  <span className={s.rowTitle}>
+                    <span>{item.name}</span>
+                    <Play />
+                  </span>
+                  <span className={p.routePreview}>
+                    <span>{item.steps[0] ? name(item.steps[0].from) : "No start"}</span>
+                    <span className={p.routeLine} aria-hidden="true" />
+                    <span>{destination ? name(destination.to) : "No end"}</span>
+                  </span>
+                  <span className={p.routeMeta}>{item.steps.length} steps</span>
+                  {gaps > 0 ? (
+                    <span className={s.problem}>
+                      <WarnMark />
+                      <span>{gaps === 1 ? "1 unresolved step" : `${gaps} unresolved steps`}</span>
                     </span>
-                    {item.does ? <span className={s.rowMeta}>{item.does}</span> : null}
-                    <span className={p.routePreview}>
-                      <span>{item.steps[0] ? name(item.steps[0].from) : "No start"}</span>
-                      <span className={p.routeLine} aria-hidden="true" />
-                      <span>{destination ? name(destination.to) : "No end"}</span>
-                    </span>
-                    <span className={p.routeMeta}>{item.steps.length} steps</span>
-                    {gaps > 0 ? (
-                      <span className={s.problem}>
-                        <WarnMark />
-                        <span>{gaps === 1 ? "1 unresolved step" : `${gaps} unresolved steps`}</span>
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {flow ? (
         <>
-          <h3 className={s.sectionTitle}>Journey</h3>
           <ol className={p.timeline}>
             {flow.steps.map((step, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a flow can repeat a hop; order is its identity.
@@ -165,12 +141,7 @@ export function TracerPanel() {
                         <WarnMark />
                         <span>{step.gap}</span>
                       </span>
-                    ) : (
-                      <span className={s.rowMeta}>
-                        {index.parts.get(step.from)?.name} {step.verb}{" "}
-                        {index.parts.get(step.to)?.name}
-                      </span>
-                    )}
+                    ) : null}
                   </span>
                 </button>
               </li>
@@ -179,7 +150,7 @@ export function TracerPanel() {
           <p className={p.footnote}>Prepared architecture flow · not live traffic</p>
         </>
       ) : null}
-    </Frame>
+    </>
   );
 }
 
@@ -288,24 +259,15 @@ function Baselines() {
 
 export function RadarPanel() {
   const index = useStore((state) => state.index);
-  const selection = useStore((state) => state.selection);
-  const { open, select } = useStore.getState();
   if (!index) return null;
-  const { repos, parts, dependencies, files, commits, removedParts } = index.graph.comparison;
+  const { repos, commits } = index.graph.comparison;
   const compared = repos.filter((repo) => repo.status === "available");
   const unavailable = repos.filter((repo) => repo.status === "unavailable");
   const hasComparison = compared.length > 0;
   const partial = hasComparison && unavailable.length > 0;
-  const unmapped = files.filter((f) => f.parts.length === 0 && !f.path.startsWith(".archeion/"));
-  const selectedId =
-    selection?.type === "part" || selection?.type === "removed" ? selection.id : null;
-  const live = parts.filter((p) => index.parts.has(p.part));
 
   return (
-    <Frame title="Changes" grow>
-      <p className={p.intro}>
-        See what shifted across the platform, including libraries and local edits.
-      </p>
+    <Frame title="Changes" grow hideTitle>
       {!hasComparison || partial ? (
         <div className={p.comparisonState} role="status">
           <h3>{partial ? "Partial change comparison" : "Change comparison unavailable"}</h3>
@@ -328,112 +290,7 @@ export function RadarPanel() {
           ) : null}
         </div>
       ) : null}
-      {hasComparison ? (
-        <p className={p.changeSummary}>
-          <span>{parts.length + removedParts.length} changed parts</span>
-          <span>{dependencies.length} dependency changes</span>
-        </p>
-      ) : null}
-
-      {hasComparison ? <h3 className={s.sectionTitle}>Changed parts</h3> : null}
-      {!hasComparison ? null : parts.length + removedParts.length === 0 ? (
-        <p className={s.note}>No documented part changed in the compared repositories.</p>
-      ) : (
-        <ul>
-          {live.map((change) => (
-            <li key={change.part}>
-              <button
-                type="button"
-                className={s.row}
-                aria-current={selectedId === change.part ? "true" : undefined}
-                onClick={() => open(change.part)}
-              >
-                <span className={s.rowTitle}>
-                  <span>{index.parts.get(change.part)?.name}</span>
-                  <span className={s.tags} style={{ margin: 0 }}>
-                    {change.status === "added" ? (
-                      <span className={`${s.tag} ${s.tagStrong}`}>new</span>
-                    ) : null}
-                    {change.committed ? <span className={s.tag}>committed</span> : null}
-                    {change.local ? <span className={`${s.tag} ${s.tagStrong}`}>local</span> : null}
-                    {change.agentTrailer ? (
-                      <span className={`${s.tag} ${s.tagAgent}`}>agent trailer</span>
-                    ) : null}
-                  </span>
-                </span>
-                <span className={s.rowMeta}>
-                  {pathTo(index, change.part)
-                    .slice(0, -1)
-                    .map((id) => index.parts.get(id)?.name)
-                    .join(" / ")}
-                </span>
-              </button>
-            </li>
-          ))}
-          {removedParts.map((removed) => (
-            <li key={removed.id}>
-              <button
-                type="button"
-                className={s.row}
-                aria-current={selectedId === removed.id ? "true" : undefined}
-                onClick={() => select({ type: "removed", id: removed.id })}
-              >
-                <span className={s.rowTitle}>
-                  <span>{removed.name}</span>
-                  <span className={s.tag}>removed</span>
-                </span>
-                <span className={s.rowMeta}>{removed.repo}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {dependencies.length > 0 ? (
-        <>
-          <h3 className={s.sectionTitle}>Dependency changes</h3>
-          <ul>
-            {dependencies.map((d) => (
-              <li className={s.evidenceRow} key={`${d.repo}|${d.manifest}|${d.name}`}>
-                <span className={s.rowTitle}>
-                  <span className={s.mono}>{d.name}</span>
-                  {d.local ? (
-                    <span className={`${s.tag} ${s.tagStrong}`}>local</span>
-                  ) : (
-                    <span className={s.tag}>committed</span>
-                  )}
-                </span>
-                <span className={s.rowMeta}>
-                  {d.from === null
-                    ? `added at ${d.to}`
-                    : d.to === null
-                      ? `removed, was ${d.from}`
-                      : `${d.from} to ${d.to}`}{" "}
-                  · {d.repo}:{d.manifest}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-
-      {unmapped.length > 0 ? (
-        <>
-          <h3 className={s.sectionTitle}>Changes no part covers</h3>
-          <ul>
-            {unmapped.map((f) => (
-              <li className={s.evidenceRow} key={`${f.repo}|${f.path}|${f.stage}`}>
-                <span className={s.mono}>
-                  {f.repo}:{f.path}
-                </span>
-                <span className={s.rowMeta}>
-                  {f.status} · {f.stage}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+      <RadarInsights />
 
       {commits.length > 0 ? (
         <details>
@@ -455,14 +312,12 @@ export function RadarPanel() {
         </details>
       ) : null}
 
-      {hasComparison ? (
-        <p className={s.note} style={{ marginTop: 10 }}>
+      <details className={p.detail}>
+        <summary>Comparison details</summary>
+        <p className={s.note}>
           Captured when the graph was built. Connected parts are context to inspect, not proven
           impact.
         </p>
-      ) : null}
-      <details className={p.detail}>
-        <summary>Comparison details</summary>
         <Baselines />
       </details>
     </Frame>
@@ -475,7 +330,7 @@ export function SonarPanel() {
   const index = useStore((state) => state.index);
   const query = useStore((state) => state.query);
   const selection = useStore((state) => state.selection);
-  const { setSonar, open } = useStore.getState();
+  const { setSonar, open, setHovered } = useStore.getState();
   const input = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<BrowseCategory>("all");
   const [topic, setTopic] = useState<string | null>(null);
@@ -509,8 +364,8 @@ export function SonarPanel() {
   };
 
   return (
-    <Frame title="Capability catalog" grow>
-      <p className={p.intro}>Explore what already exists before building something new.</p>
+    <Frame title="Capability catalog" grow hideTitle>
+      <ReuseInsights />
       <div className={p.chips} role="group" aria-label="Capability categories">
         {categories.map(([value, label]) => (
           <button
@@ -585,7 +440,7 @@ export function SonarPanel() {
               id="sonar-query"
               type="search"
               className={s.input}
-              placeholder="Filter catalog by keyword…"
+              placeholder="Filter by keyword…"
               value={query}
               onChange={(event) => {
                 const value = event.target.value;
@@ -614,7 +469,7 @@ export function SonarPanel() {
       </search>
       {results.length === 0 ? (
         <div className={p.empty}>
-          <p>No documented part matches these filters. Try a broader view.</p>
+          <p>No documented match.</p>
           <button type="button" className={p.textButton} onClick={reset}>
             Clear filters
           </button>
@@ -625,42 +480,26 @@ export function SonarPanel() {
             {results.length === 1 ? "1 part" : `${results.length} parts`}
           </h3>
           <ul>
-            {results.map((part) => {
-              const within = pathTo(index, part.id)
-                .slice(0, -1)
-                .map((id) => index.parts.get(id)?.name);
-              return (
-                <li key={part.id}>
-                  <button
-                    type="button"
-                    className={p.capability}
-                    aria-current={selected === part.id ? "true" : undefined}
-                    onClick={() => open(part.id)}
-                  >
-                    <span className={s.rowTitle}>
-                      <span>{part.name}</span>
-                      <span className={p.kind}>{part.kind}</span>
-                    </span>
-                    {part.does ? <span className={s.rowMeta}>{part.does}</span> : null}
-                    {part.reuse[0] ? <span className={p.reuseCue}>{part.reuse[0]}</span> : null}
-                    <span className={p.location}>
-                      {within.length > 0 ? within.join(" / ") : part.repos.join(" / ")}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {results.map((part) => (
+              <li key={part.id}>
+                <button
+                  type="button"
+                  className={p.capability}
+                  aria-current={selected === part.id ? "true" : undefined}
+                  title={part.reuse[0] ?? part.does}
+                  onClick={() => open(part.id)}
+                  onPointerEnter={() => setHovered(part.id)}
+                  onPointerLeave={() => setHovered(null)}
+                >
+                  <KindIcon kind={part.kind} />
+                  <span className={p.capabilityName}>{part.name}</span>
+                  {part.reuse[0] ? <span className={p.reuseCue}>reuse</span> : null}
+                </button>
+              </li>
+            ))}
           </ul>
         </>
       )}
-      <details className={p.detail}>
-        <summary>How discovery works</summary>
-        <p className={p.footnote}>
-          Categories use declared part types and reuse notes. Keywords match words in names,
-          purpose, topics, technology, and repository names. All query words must appear; no regex
-          or AI calls.
-        </p>
-      </details>
     </Frame>
   );
 }

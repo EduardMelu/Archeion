@@ -3,7 +3,7 @@ archeion: 1
 id: archeion
 name: Archeion
 ignore:
-  - "fixtures/**"
+  - "test/**"
   - "knowledge/**"
   - "docs/**"
   - "e2e/**"

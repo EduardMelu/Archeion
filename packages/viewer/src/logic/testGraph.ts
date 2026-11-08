@@ -83,6 +83,8 @@ export function testGraph(overrides: Partial<Graph> = {}): Graph {
       link("mailer", "db", { verb: "reads" }),
       link("mailer", "unknown:carrier", { resolution: "unknown", reason: "Not declared." }),
     ],
+    requests: [],
+    endpoints: [],
     flows: [
       {
         id: "f",

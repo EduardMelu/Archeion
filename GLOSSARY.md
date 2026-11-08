@@ -5,7 +5,7 @@ Product terminology for exploring a system's architecture, data flows, and chang
 ## Language
 
 **Overseer**:
-The architect or developer using the architecture map to understand a system and supervise changes, including changes made by coding agents.
+A person exploring and reviewing a system's architecture, such as an architect, reviewer, or developer. The role applies whether people, coding agents, or both change the system.
 
 **System**:
 The logical software system being explored as a whole, which can span multiple repositories.

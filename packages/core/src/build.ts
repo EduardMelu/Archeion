@@ -15,6 +15,9 @@ import {
   GRAPH_VERSION,
   type Graph,
   graphSchema,
+  type HttpEndpoint,
+  type HttpRequest,
+  type HttpRoute,
   type Part,
   type PartKind,
   type Provenance,
@@ -31,7 +34,7 @@ import {
   isConfigurationFile,
   isManifest,
 } from "./extract/documents";
-import type { Extraction, Fact, RouteFact, Unsupported } from "./extract/facts";
+import type { Extraction, Fact, HttpCallFact, RouteFact, Unsupported } from "./extract/facts";
 import { extractCSharp, extractTypeScript, type LoadedParsers } from "./extract/syntax";
 import {
   KNOWLEDGE_DIR,
@@ -289,9 +292,13 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
   }
 
   // --- Extraction ------------------------------------------------------------------------------
-  const contractOwners = new Map<string, string>();
+  const contractOwners = new Map<string, string[]>();
   for (const part of parts.values()) {
-    if (part.contract) contractOwners.set(`${part.contract.repo}|${part.contract.path}`, part.id);
+    if (!part.contract) continue;
+    const key = `${part.contract.repo}|${part.contract.path}`;
+    const owners = contractOwners.get(key) ?? [];
+    owners.push(part.id);
+    contractOwners.set(key, owners);
   }
 
   const coverage: Coverage[] = [];
@@ -401,6 +408,35 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
   };
 
   const connections = new Map<string, Connection>();
+  const requests = new Map<string, HttpRequest>();
+  const requestOccurrences = new Map<string, number>();
+  const recordRequest = (repo: string, fact: HttpCallFact, from: string | null): HttpRequest => {
+    const location = sha256(
+      JSON.stringify([repo, fact.file, fact.line, fact.method, fact.path]),
+    ).slice(0, 20);
+    const occurrence = (requestOccurrences.get(location) ?? 0) + 1;
+    requestOccurrences.set(location, occurrence);
+    const request: HttpRequest = {
+      id: `http:${location}:${occurrence}`,
+      from,
+      method: fact.method,
+      path: fact.path,
+      target: null,
+      resolution: "unresolved",
+      reason: null,
+      caller: {
+        kind: "code",
+        repo,
+        file: fact.file,
+        line: fact.line,
+        detail: `${fact.method} ${fact.path}`,
+      },
+      routes: [],
+      connection: null,
+    };
+    requests.set(request.id, request);
+    return request;
+  };
   const connect = (
     from: string,
     verb: Verb,
@@ -438,6 +474,7 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
 
   // Attribute facts to owning parts.
   const routes: { part: string; repo: string; fact: RouteFact }[] = [];
+  const endpoints = new Map<string, HttpEndpoint>();
   const unmapped = new Map<string, Unsupported>();
   const noteUnmapped = (repo: string, fact: Fact, extractor: Extractor) => {
     unmapped.set(`${repo}|${fact.file}`, {
@@ -451,21 +488,45 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
 
   for (const { repo, fact } of allFacts) {
     if (fact.type !== "route") continue;
-    const owner = contractOwners.get(`${repo}|${fact.file}`) ?? ownersOf(repo, fact.file)[0];
-    if (!owner) {
-      noteUnmapped(repo, fact, fact.evidence === "contract" ? "openapi" : "csharp");
-      continue;
-    }
-    routes.push({ part: owner, repo, fact });
-    const part = parts.get(owner) as MutablePart;
-    part.evidence.push({
+    const owners = contractOwners.get(`${repo}|${fact.file}`) ?? ownersOf(repo, fact.file);
+    const endpointOwners = [...new Set(owners)].sort(compareText);
+    const identity = endpointOwners.length
+      ? ["owned", endpointOwners, fact.method, fact.path]
+      : ["unmapped", repo, fact.file, fact.method, fact.path];
+    const id = `endpoint:${sha256(JSON.stringify(identity)).slice(0, 20)}`;
+    const evidence: Evidence = {
       kind: fact.evidence,
       repo,
       file: fact.file,
       line: fact.line,
       detail: `${fact.method} ${fact.path}`,
-    });
-    if (part.provenance === "reviewed") part.provenance = "both";
+    };
+    const endpoint = endpoints.get(id);
+    if (endpoint) endpoint.evidence.push(evidence);
+    else
+      endpoints.set(id, {
+        id,
+        method: fact.method,
+        path: fact.path,
+        owners: endpointOwners,
+        evidence: [evidence],
+      });
+    if (owners.length === 0) {
+      noteUnmapped(repo, fact, fact.evidence === "contract" ? "openapi" : "csharp");
+      continue;
+    }
+    for (const owner of owners) {
+      routes.push({ part: owner, repo, fact });
+      const part = parts.get(owner) as MutablePart;
+      part.evidence.push({
+        kind: fact.evidence,
+        repo,
+        file: fact.file,
+        line: fact.line,
+        detail: `${fact.method} ${fact.path}`,
+      });
+      if (part.provenance === "reviewed") part.provenance = "both";
+    }
   }
 
   const stubPart = (
@@ -632,7 +693,25 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
       continue;
     }
 
-    const owner = ownersOf(repo, fact.file)[0];
+    const owners = ownersOf(repo, fact.file);
+    if (fact.type === "http-call" && owners.length !== 1) {
+      const request = recordRequest(repo, fact, null);
+      if (owners.length === 0) {
+        request.reason =
+          "No part's code globs cover this caller; its source is visible but its architectural owner is unknown.";
+        noteUnmapped(repo, fact, fact.file.endsWith(".cs") ? "csharp" : "typescript");
+      } else {
+        request.resolution = "ambiguous";
+        request.reason = `Caller ownership is ambiguous: ${owners.join(", ")} equally cover ${fact.file}.`;
+        diagnose("warning", "ambiguous-http-owner", request.reason, {
+          repo,
+          file: fact.file,
+          line: fact.line,
+        });
+      }
+      continue;
+    }
+    const owner = owners[0];
     if (!owner) {
       const extractor: Extractor =
         fact.type === "dependency"
@@ -714,13 +793,8 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
     }
 
     // HTTP call: linking needs target context as well as method and path.
-    const callEvidence: Evidence = {
-      kind: "code",
-      repo,
-      file: fact.file,
-      line: fact.line,
-      detail: `${fact.method} ${fact.path}`,
-    };
+    const request = recordRequest(repo, fact, owner);
+    const callEvidence = request.caller;
     part.evidence.push(callEvidence);
     let target: string | null = null;
     let prefixLength = -1;
@@ -741,6 +815,7 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
       const reason = target
         ? `httpTargets names "${target}", which is not declared.`
         : `No target context for ${fact.method} ${fact.path}; add httpTargets to say which part serves it.`;
+      request.reason = reason;
       const stub = `unknown:http:${fact.method} ${fact.path}`;
       stubPart(
         stub,
@@ -755,6 +830,7 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
         evidence: [callEvidence],
         reason,
       });
+      request.connection = `${owner}|calls|${stub}`;
       diagnose("warning", "unknown-connection", reason, {
         repo,
         file: fact.file,
@@ -763,6 +839,7 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
       });
       continue;
     }
+    request.target = target;
     const servedBy = routes.filter((r) => isWithin(r.part, target as string));
     const stripped = fact.path.slice(prefixText.length) || "/";
     const matches = servedBy.filter(
@@ -770,22 +847,61 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
         r.fact.method === fact.method &&
         (routeMatches(r.fact.path, fact.path) || routeMatches(r.fact.path, stripped)),
     );
-    const match = matches[0];
-    if (match) {
-      const routeEvidence: Evidence[] = matches.map((m) => ({
-        kind: m.fact.evidence,
-        repo: m.repo,
-        file: m.fact.file,
-        line: m.fact.line,
-        detail: `${m.fact.method} ${m.fact.path}`,
-      }));
-      connect(owner, "calls", match.part, {
-        via: `${fact.method} ${match.fact.path}`,
+    const candidates = new Map<string, HttpRoute>();
+    for (const candidate of matches) {
+      const key = `${candidate.part}|${candidate.fact.method}|${candidate.fact.path}`;
+      const evidence: Evidence = {
+        kind: candidate.fact.evidence,
+        repo: candidate.repo,
+        file: candidate.fact.file,
+        line: candidate.fact.line,
+        detail: `${candidate.fact.method} ${candidate.fact.path}`,
+      };
+      const existing = candidates.get(key);
+      if (existing) existing.evidence.push(evidence);
+      else
+        candidates.set(key, {
+          part: candidate.part,
+          method: candidate.fact.method,
+          path: candidate.fact.path,
+          evidence: [evidence],
+        });
+    }
+    request.routes = [...candidates.keys()].sort(compareText).map((key) => {
+      const candidate = candidates.get(key) as HttpRoute;
+      return { ...candidate, evidence: uniqueEvidence(candidate.evidence) };
+    });
+    const match = request.routes[0];
+    if (request.routes.length > 1) {
+      const reason = `${request.routes.length} supported endpoint candidates on "${target}" match ${fact.method} ${fact.path}; the destination is ambiguous.`;
+      request.resolution = "ambiguous";
+      request.reason = reason;
+      request.connection = `${owner}|calls|${target}`;
+      connect(owner, "calls", target, {
+        via: `${fact.method} ${fact.path}`,
         provenance: "extracted",
-        evidence: [callEvidence, ...routeEvidence],
+        evidence: [callEvidence, ...request.routes.flatMap((candidate) => candidate.evidence)],
+        reason,
       });
-      corroborateAncestors(owner, match.part, [callEvidence, ...routeEvidence]);
+      diagnose("warning", "ambiguous-http-route", reason, {
+        repo,
+        file: fact.file,
+        line: fact.line,
+        part: owner,
+      });
+    } else if (match) {
+      request.resolution = "matched";
+      request.connection = `${owner}|calls|${match.part}`;
+      connect(owner, "calls", match.part, {
+        via: `${fact.method} ${match.path}`,
+        provenance: "extracted",
+        evidence: [callEvidence, ...match.evidence],
+      });
+      corroborateAncestors(owner, match.part, [callEvidence, ...match.evidence]);
     } else if (servedBy.length === 0) {
+      request.resolution = "target-known";
+      request.reason = `Target "${target}" is known, but no supported routes were found; the endpoint is unverified.`;
+      request.connection = `${owner}|calls|${target}`;
       connect(owner, "calls", target, {
         via: `${fact.method} ${fact.path}`,
         provenance: "extracted",
@@ -794,6 +910,8 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
       corroborateAncestors(owner, target, [callEvidence]);
     } else {
       const reason = `No supported route on "${target}" matches ${fact.method} ${fact.path}.`;
+      request.reason = reason;
+      request.connection = `${owner}|calls|${target}`;
       connect(owner, "calls", target, {
         via: `${fact.method} ${fact.path}`,
         provenance: "extracted",
@@ -1011,6 +1129,10 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
     repos: finalRepos,
     parts: finalParts,
     connections: [...connections.values()].sort((a, b) => compareText(a.id, b.id)),
+    requests: [...requests.values()].sort((a, b) => compareText(a.id, b.id)),
+    endpoints: [...endpoints.values()]
+      .sort((a, b) => compareText(a.id, b.id))
+      .map((endpoint) => ({ ...endpoint, evidence: uniqueEvidence(endpoint.evidence) })),
     flows: flows.sort((a, b) => compareText(a.id, b.id)),
     coverage,
     comparison,

@@ -1,4 +1,4 @@
-/* Map-led instruments: readable controls around a luminous, stable architecture. */
+/* Standard controls around a stable map. One band of the active eye's colour carries the mode. */
 
 .shell {
   display: grid;
@@ -6,16 +6,42 @@
   height: 100%;
 }
 
+/* The sweep: the band runs along the header, turns at one curve, and follows the map's edge. */
 .main {
+  position: relative;
   display: grid;
-  grid-template-columns: 278px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
-  padding: 16px 20px 12px;
+  overflow: clip;
+  border-top: 4px solid var(--accent);
+  border-left: 12px solid var(--accent);
+  border-top-left-radius: 30px;
+  transition: border-color 180ms var(--ease-out);
 }
 
 .main[data-details="true"] {
-  grid-template-columns: 278px minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+/* Floats over the map so opening it never resizes the canvas or moves a single part. */
+.railOverlay {
+  position: absolute;
+  top: 54px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 4;
+  width: 300px;
+  filter: drop-shadow(0 12px 28px #000a);
+  animation: railIn 140ms var(--ease-out);
+}
+
+@keyframes railIn {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -60px -60px 0);
+  }
 }
 
 .rail {
@@ -35,8 +61,21 @@
   flex-direction: column;
   min-height: 0;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--panel);
+}
+
+/* Instrument detail: a short run of the mode colour opens every panel and card. */
+.frame::before,
+.hoverCard::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  z-index: 2;
+  width: 28px;
+  height: 2px;
+  background: var(--accent);
 }
 
 .frameGrow {
@@ -54,11 +93,12 @@
   z-index: 1;
   flex: none;
   overflow: hidden;
-  padding: 13px 14px 10px;
+  padding: 12px 14px 10px;
   border-bottom: 1px solid var(--line);
   color: var(--text);
-  font: 600 var(--text-lg) / 1.4 var(--font-head);
-  letter-spacing: 0.05em;
+  font: 500 var(--text-lg) / 1.2 var(--font-head);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -69,20 +109,18 @@
   min-height: 0;
   margin-top: 0;
   overflow-y: auto;
-  padding: 14px;
+  padding: 12px;
 }
 
 /* ------------------------------------------------------------ Top bar */
 
 .topbar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0 24px;
+  gap: 0 20px;
   min-width: 0;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  padding: 0 14px 0 18px;
 }
 
 .brand {
@@ -90,10 +128,15 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 58px;
+  height: 52px;
+  color: var(--text);
+  font: 600 1.375rem / 1 var(--font-head);
+  letter-spacing: 0.08em;
+}
+
+.brand > svg {
   color: var(--accent);
-  font: 600 var(--text-lg) / 1 var(--font-head);
-  letter-spacing: 0.14em;
+  transition: color 180ms var(--ease-out);
 }
 
 .crumbs {
@@ -146,27 +189,27 @@
 
 .eyes {
   display: flex;
-  grid-column: 1 / -1;
-  gap: 8px;
-  padding: 0 0 10px;
+  align-self: end;
+  gap: 2px;
 }
 
 .eye {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 160px;
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font: 500 var(--text-md) / 1 var(--font-head);
-  letter-spacing: 0.03em;
+  font: 500 1.0625rem / 1 var(--font-head);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   transition:
-    background 200ms var(--ease-out),
-    border-color 200ms var(--ease-out);
+    background 120ms var(--ease-out),
+    color 120ms var(--ease-out);
 }
 
 .eye[data-eye="atlas"] {
@@ -182,37 +225,31 @@
   --eye-color: var(--eye-sonar);
 }
 .eye > svg {
-  color: var(--eye-color);
+  color: var(--eye-glyph, var(--text-dim));
   flex: none;
-}
-.eyeCopy {
-  display: grid;
-  gap: 4px;
-  text-align: left;
+  transition: color 120ms var(--ease-out);
 }
 .eye strong {
-  color: var(--text);
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-.eyePurpose {
-  font: 400 var(--text-sm) / 1 var(--font-label);
+  color: var(--eye-label, var(--text));
+  font-weight: 500;
 }
 
 .eye:hover {
+  --eye-glyph: var(--eye-color);
   background: var(--raised);
 }
 
 .eye[aria-pressed="true"] {
-  border-color: var(--eye-color);
-  background: color-mix(in srgb, var(--eye-color) 8%, var(--panel));
-  color: var(--eye-color);
+  --eye-label: var(--accent-ink);
+  --eye-glyph: var(--accent-ink);
+  background: var(--eye-color);
+  color: var(--accent-ink);
 }
 
-.eye kbd {
-  margin-left: auto;
-  color: var(--text-dim);
-  font-size: var(--text-xs);
+.eyeKey {
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  letter-spacing: 0;
+  opacity: 0.75;
 }
 
 .tools {
@@ -227,17 +264,24 @@
   height: 34px;
   place-items: center;
   border: 1px solid transparent;
+  border-radius: 2px;
   background: none;
   color: var(--text-dim);
   cursor: pointer;
   transition:
-    color 150ms var(--ease-out),
-    border-color 150ms var(--ease-out);
+    color 120ms var(--ease-out),
+    background 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
 }
 
 .iconButton:hover:not(:disabled) {
-  border-color: var(--line);
+  border-color: var(--line-main);
+  background: var(--raised);
   color: var(--text);
+}
+
+.iconButton:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .iconButton:disabled {
@@ -261,59 +305,6 @@
   margin-top: 0;
 }
 
-.mapHeading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 0 0 14px;
-}
-.mapHeading h1 {
-  font: 600 24px / 1.2 var(--font-head);
-  overflow-wrap: anywhere;
-}
-.mapHeading p {
-  color: var(--text-dim);
-  margin-top: 6px;
-  font-size: var(--text-sm);
-}
-.mapNavigation {
-  display: flex;
-  flex: none;
-  gap: 6px;
-}
-.mapNavigation :where(.button) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 6px 10px;
-}
-.atlasIntro {
-  padding: 6px 4px 10px;
-}
-.atlasIntro h2 {
-  font: 600 22px / 1.3 var(--font-head);
-}
-.atlasIntro p {
-  color: var(--text-dim);
-  margin-top: 10px;
-  line-height: 1.65;
-}
-.repoStrip {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-.repoChip {
-  border: 1px solid var(--line);
-  padding: 4px 7px;
-  font-size: var(--text-xs);
-  border-radius: 2px;
-  color: var(--text-dim);
-  overflow-wrap: anywhere;
-}
 .moreMenu {
   position: relative;
 }
@@ -341,10 +332,10 @@
   width: 190px;
   padding: 6px;
   border: 1px solid var(--line-main);
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--panel);
   z-index: 20;
-  box-shadow: 0 10px 30px #0005;
+  box-shadow: 0 12px 28px #000a;
 }
 .moreMenu :where(.row) {
   min-height: 36px;
@@ -355,69 +346,183 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 4px;
   background: var(--ground);
 }
 
+/* The brackets that lock onto a part also frame the map: one language for "what you are viewing". */
 .mapColumn::after {
+  --corner: color-mix(in srgb, var(--accent) 65%, transparent);
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 4px;
+  z-index: 2;
   pointer-events: none;
-  border-radius: inherit;
   background:
-    linear-gradient(var(--accent), var(--accent)) left top / 32px 2px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) left top / 2px 32px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) right bottom / 32px 2px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) right bottom / 2px 32px no-repeat;
+    linear-gradient(var(--corner), var(--corner)) left top / 12px 1px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) left top / 1px 12px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) right top / 12px 1px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) right top / 1px 12px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) left bottom / 12px 1px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) left bottom / 1px 12px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) right bottom / 12px 1px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) right bottom / 1px 12px no-repeat;
 }
-.mapLegend {
+
+/* One sweep on load and on each mode change, then stillness. Reduced motion skips it. */
+.scan {
   position: absolute;
-  top: 16px;
-  left: 18px;
-  right: 18px;
+  top: -120px;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 120px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--accent) 6%, transparent) 80%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 99%,
+    transparent
+  );
+  animation: scan 700ms linear forwards;
+}
+
+@keyframes scan {
+  to {
+    top: 100%;
+    opacity: 0.4;
+  }
+}
+
+.mapToolsLeft,
+.mapToolsRight {
+  position: absolute;
+  top: 14px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+
+.mapToolsLeft {
+  left: 14px;
+}
+
+.mapToolsRight {
+  right: 14px;
+  align-items: center;
+}
+
+.zoomReadout {
+  min-width: 44px;
+  margin-right: 4px;
+  color: var(--text-dim);
+  font: 500 var(--text-xs) / 1 var(--font-mono);
+  text-align: right;
+}
+
+.mapToolsRight :where(.iconButton) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.hoverCard {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  max-width: min(480px, 46%);
+  padding: 10px 14px;
+  border: 1px solid var(--line-main);
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: 0 12px 28px #000a;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.hoverCard strong {
+  color: var(--text);
+  font: 500 1.125rem / 1.2 var(--font-head);
+  letter-spacing: 0.02em;
+}
+
+.hoverCard p {
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.hoverCard small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-dim);
+  font: 400 var(--text-xs) / 1.4 var(--font-mono);
+}
+
+.repoLegend {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  pointer-events: none;
-  color: var(--text-dim);
-  font-size: var(--text-xs);
-}
-.mapLegend > span {
-  display: flex;
+  justify-content: flex-end;
   align-items: center;
-  gap: 7px;
-}
-.mapLegend > span:last-child {
-  margin-left: auto;
-}
-.serviceMark,
-.resourceMark {
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--accent);
-}
-.resourceMark {
-  border-color: var(--resource);
-  border-radius: 50%;
-}
-.mapHint {
-  position: absolute;
-  bottom: 14px;
-  left: 200px;
-  right: 14px;
+  gap: 4px;
+  max-width: 70%;
   color: var(--text-dim);
-  text-align: right;
-  pointer-events: none;
   font-size: var(--text-xs);
 }
-.mapHint span {
-  margin: 0 5px;
+
+.repoLegend > span {
+  margin-right: 4px;
 }
-.shell[data-eye="tracer"] .mapHint {
+
+.repoLegend button {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
+}
+
+.repoLegend button:hover {
+  border-color: var(--line-main);
+  background: var(--raised);
+}
+
+.repoLegend button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.shell[data-eye="tracer"] .repoLegend {
   display: none;
+}
+
+.diffStat {
+  display: flex;
+  gap: 6px;
+  margin-left: 4px;
+  font: 500 var(--text-xs) / 1 var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.diffStat [data-sign="?"] {
+  color: var(--stat-unknown, var(--warn));
 }
 
 .mapCanvas {
@@ -436,9 +541,9 @@
 
 .minimap {
   position: absolute;
-  bottom: 18px;
-  left: 18px;
-  width: 140px;
+  bottom: 14px;
+  left: 14px;
+  width: 120px;
   border: 1px solid var(--line);
   background: var(--panel);
   cursor: pointer;
@@ -451,7 +556,7 @@
 
 .placed {
   position: absolute;
-  top: 10px;
+  top: 50px;
   right: 10px;
   display: flex;
   align-items: center;
@@ -469,14 +574,20 @@
   position: absolute;
   right: 10px;
   bottom: 10px;
-  left: 188px;
+  left: 142px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   padding: 8px 10px;
   border: 1px solid var(--line-main);
+  border-radius: 2px;
   background: var(--panel);
+}
+
+/* A panel covers the map's left side, so playback starts beyond it. */
+.main[data-rail="true"] .caption {
+  left: 320px;
 }
 
 .captionStep {
@@ -499,8 +610,20 @@
 .sectionTitle {
   margin: var(--space-4) 0 var(--space-2);
   color: var(--text-dim);
-  font: 600 var(--text-sm) / 1.3 var(--font-head);
-  letter-spacing: 0.03em;
+  font: 500 0.9375rem / 1.2 var(--font-head);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* A bar, not a dash: in Radar a dash already means "removed". */
+.sectionTitle::before {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 0.8em;
+  margin: 0 8px 0 0;
+  background: var(--accent);
+  vertical-align: -0.08em;
 }
 
 .sectionTitle:first-child {
@@ -584,8 +707,8 @@
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  min-height: 38px;
-  padding: 8px 6px;
+  min-height: 32px;
+  padding: 5px 6px;
   border: 0;
   background: none;
   cursor: pointer;
@@ -613,17 +736,15 @@
   white-space: nowrap;
 }
 
-.treeRow[data-resource="true"] {
-  color: var(--resource);
+.partIdentity > svg {
+  color: var(--text-dim);
 }
 .partIdentity {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 8px;
 }
-.partIdentity small {
-  color: var(--text-dim);
-  font: 400 var(--text-xs) / 1.3 var(--font-label);
+.partIdentity > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -701,7 +822,8 @@
 }
 
 .inspectorName {
-  font: 600 var(--text-xl) / 1.25 var(--font-head);
+  font: 500 1.875rem / 1.1 var(--font-head);
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -734,8 +856,9 @@
   grid-template-columns: 82px minmax(0, 1fr);
   gap: var(--space-2);
   width: 100%;
-  padding: 3px 4px;
+  padding: 6px 4px;
   border: 0;
+  border-bottom: 1px solid var(--raised);
   background: none;
   cursor: pointer;
   text-align: left;
@@ -788,25 +911,40 @@
 }
 
 .button {
-  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 11px;
   border: 1px solid var(--line-main);
-  border-radius: 0;
-  background: none;
+  border-radius: 2px;
+  background: var(--panel);
   cursor: pointer;
-  font-size: var(--text-sm);
+  font: 500 var(--text-sm) / 1 var(--font-label);
   transition:
     background 120ms var(--ease-out),
     border-color 120ms var(--ease-out);
 }
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-pressed="true"]) {
   border-color: var(--text-dim);
   background: var(--raised);
 }
 
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button[aria-pressed="true"] {
+  --stat-unknown: var(--accent-ink);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 .button:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 .buttonRow {
@@ -921,14 +1059,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-4);
-  padding: 5px 12px;
+  padding: 4px 14px 4px 18px;
   border-top: 1px solid var(--line);
   font-size: var(--text-sm);
 }
 
 .statusSentence {
-  flex: 1 1 320px;
   min-width: 0;
+  color: var(--text-dim);
+  font: 400 var(--text-xs) / 1.4 var(--font-mono);
 }
 
 .statusMeta {
@@ -938,15 +1077,17 @@
 }
 
 .statusButton {
-  padding: 0 6px;
-  border: 1px solid var(--line);
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line));
+  border-radius: 2px;
   background: none;
+  color: var(--warn);
   cursor: pointer;
-  font-size: var(--text-xs);
+  font: 400 var(--text-xs) / 1.5 var(--font-mono);
 }
 
 .statusButton:hover {
-  border-color: var(--text-dim);
+  border-color: var(--warn);
 }
 
 .statusFailure {
@@ -971,37 +1112,38 @@
 
 .blockingTitle {
   margin-bottom: var(--space-2);
-  font: 600 var(--text-xl) / 1.3 var(--font-head);
+  font: 500 1.5rem / 1.2 var(--font-head);
 }
 
 /* ------------------------------------------------------------ Narrower windows */
 
 /* Laptops: the map is what shrinks, so the rails give it room first. */
+.detailRail {
+  gap: 0;
+}
+
+.detailRail .frame {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
 @media (max-width: 1600px) {
-  .main {
-    grid-template-columns: 250px minmax(0, 1fr);
-  }
   .main[data-details="true"] {
-    grid-template-columns: 250px minmax(0, 1fr) 290px;
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
 
 @media (max-width: 1180px) {
-  .main {
-    gap: 12px;
-    padding: 12px;
-  }
   .main[data-details="true"] {
-    grid-template-columns: 228px minmax(0, 1fr) 264px;
-  }
-
-  .eye kbd {
-    display: none;
+    grid-template-columns: minmax(0, 1fr) 280px;
   }
 
   .eye {
-    min-width: 145px;
-    padding: 10px 12px;
+    padding: 0 10px 0 8px;
+  }
+
+  .eyeKey {
+    display: none;
   }
 }
 
@@ -1022,38 +1164,39 @@
     padding: 0 12px;
   }
 
+  .tools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .crumbs {
     grid-column: 1 / -1;
     grid-row: 2;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
 
   .eyes {
+    grid-column: 1 / -1;
+    grid-row: 3;
     width: 100%;
-    gap: 4px;
   }
 
   .eye {
     flex: 1 1 0;
     min-width: 0;
     gap: 6px;
-    padding: 10px 4px;
+    height: 38px;
+    padding: 0 4px;
     justify-content: center;
   }
 
   .eye > svg {
-    width: 22px;
-    height: 22px;
-  }
-  .eye strong {
-    font-size: var(--text-md);
-  }
-  .eyePurpose {
-    font-size: 10px;
+    width: 20px;
+    height: 20px;
   }
   .brand {
-    font-size: var(--text-md);
-    gap: 6px;
+    font-size: var(--text-xl);
+    gap: 8px;
   }
   .brand > svg {
     width: 18px;
@@ -1068,7 +1211,20 @@
   .main,
   .main[data-details="true"] {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 10px;
+    border-left-width: 5px;
+    border-top-left-radius: 16px;
+  }
+
+  .railOverlay {
+    position: static;
+    width: auto;
+    filter: none;
+    animation: none;
+  }
+
+  .hoverCard {
+    display: none;
   }
 
   .mapFrame {
@@ -1084,31 +1240,6 @@
   .detailRail {
     grid-row: 2;
   }
-  .mapHeading {
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .mapHeading h1 {
-    font-size: 20px;
-  }
-  .mapHeading p {
-    max-width: 28ch;
-  }
-  .mapNavigation .button {
-    padding: 6px 8px;
-  }
-  .mapHint {
-    left: 14px;
-    text-align: center;
-  }
-  .mapLegend {
-    top: 12px;
-    left: 12px;
-    gap: 6px 12px;
-  }
-  .mapLegend > span:last-child {
-    display: none;
-  }
 
   /* The page scrolls here, so frames take their content's height rather than dividing a fixed one. */
   .frameGrow {
@@ -1123,7 +1254,8 @@
     max-height: 46vh;
   }
 
-  .caption {
+  .caption,
+  .main[data-rail="true"] .caption {
     left: 10px;
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -1140,14 +1272,5 @@
 @media (max-width: 440px) {
   .eye > svg {
     display: none;
-  }
-  .mapNavigation {
-    flex-direction: column;
-  }
-  .mapHint {
-    font-size: 10px;
-  }
-  .mapHint span {
-    margin: 0 2px;
   }
 }

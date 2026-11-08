@@ -33,7 +33,7 @@ parts:
   assembler:
     kind: module
     name: Assembler
-    does: Resolves identity and evidence into connections and flows, then validates the graph
+    does: Resolves identity and per-call HTTP evidence into connections and flows, then validates
     code: ["packages/core/src/build.ts", "packages/core/src/index.ts"]
   comparison:
     kind: module

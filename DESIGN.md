@@ -1,74 +1,77 @@
 ---
 name: Archeion viewer
-description: Four visual instruments over one stable architecture map.
+description: A working architecture map. One colour per mode, a calm resting state, and words on demand.
 colors:
-  ground: "#050e17"
-  panel: "#091925"
-  raised: "#102735"
-  line: "#294451"
-  line-main: "#4f7c8c"
-  text: "#e7f2f7"
-  text-dim: "#99afbd"
-  accent-ink: "#050e17"
-  eye-atlas: "#43deec"
-  eye-tracer: "#ffbd66"
-  eye-radar: "#ff8190"
-  eye-sonar: "#69ebbd"
-  resource: "#ffbd66"
-  warn: "#f2b84b"
-  fail: "#ff5a66"
-  agent: "#b69cff"
-  light-ground: "#f3f4f6"
+  ground: "#08090b"
+  panel: "#121418"
+  raised: "#1d2026"
+  line: "#2c3037"
+  line-main: "#565d68"
+  text: "#efece6"
+  text-dim: "#a9acb0"
+  accent-ink: "#08090b"
+  eye-atlas: "#9ac1f0"
+  eye-tracer: "#f5a742"
+  eye-radar: "#c5a3ff"
+  eye-sonar: "#54d6a6"
+  warn: "#ffcb47"
+  fail: "#ff4438"
+  agent: "#efece6"
+  light-ground: "#eef0f2"
   light-panel: "#ffffff"
-  light-raised: "#eaecf0"
-  light-line: "#b4bac6"
-  light-line-main: "#7b8494"
-  light-text: "#14171d"
-  light-text-dim: "#525c6b"
+  light-raised: "#e4e7ea"
+  light-line: "#c2c8cf"
+  light-line-main: "#7d8792"
+  light-text: "#14171c"
+  light-text-dim: "#4d5763"
   light-accent-ink: "#ffffff"
-  light-eye-atlas: "#00707f"
-  light-eye-tracer: "#885000"
-  light-eye-radar: "#ae3146"
-  light-eye-sonar: "#006c4d"
-  light-resource: "#865000"
+  light-eye-atlas: "#1c5fa8"
+  light-eye-tracer: "#8a5200"
+  light-eye-radar: "#6b3fc4"
+  light-eye-sonar: "#0a6b4f"
   light-warn: "#8a5a00"
   light-fail: "#c2202c"
-  light-agent: "#6a3fd6"
+  light-agent: "#14171c"
 typography:
   headline:
-    fontFamily: '"Chakra Petch", "Segoe UI", system-ui, sans-serif'
-    fontSize: "24px"
-    fontWeight: 600
-    lineHeight: 1.2
-  title:
-    fontFamily: '"Chakra Petch", "Segoe UI", system-ui, sans-serif'
+    fontFamily: '"Antonio", "Arial Narrow", "Segoe UI", system-ui, sans-serif'
+    fontSize: "1.875rem"
+    fontWeight: 500
+    lineHeight: 1.1
+  navigation:
+    fontFamily: '"Antonio", "Arial Narrow", "Segoe UI", system-ui, sans-serif'
+    fontSize: "1.0625rem"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "0.07em"
+  section:
+    fontFamily: '"Antonio", "Arial Narrow", "Segoe UI", system-ui, sans-serif'
     fontSize: "0.9375rem"
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: "0.05em"
+    fontWeight: 500
+    lineHeight: 1.2
+    letterSpacing: "0.07em"
   body:
     fontFamily: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif'
-    fontSize: "0.8125rem"
+    fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.45
+    lineHeight: 1.5
   label:
+    fontFamily: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif'
+    fontSize: "0.8125rem"
+    fontWeight: 500
+  small:
     fontFamily: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif'
     fontSize: "0.75rem"
     fontWeight: 400
-  small:
-    fontFamily: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif'
-    fontSize: "0.6875rem"
-    fontWeight: 400
   mono:
     fontFamily: '"IBM Plex Mono", ui-monospace, Consolas, monospace'
-    fontSize: "0.6875rem"
+    fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.5
 rounded:
-  square: "0"
-  badge: "2px"
-  panel: "3px"
-  map: "4px"
+  control: "2px"
+  tab: "8px"
+  sweep: "30px"
 spacing:
   "1": "0.25rem"
   "2": "0.5rem"
@@ -79,140 +82,196 @@ components:
   button-primary:
     backgroundColor: "{colors.eye-atlas}"
     textColor: "{colors.accent-ink}"
-    padding: "7px 12px"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "6px 14px"
   button-secondary:
+    backgroundColor: "{colors.panel}"
     textColor: "{colors.text}"
     typography: "{typography.label}"
-    rounded: "{rounded.square}"
-    padding: "5px 10px"
-  button-text:
-    textColor: "{colors.eye-atlas}"
-    typography: "{typography.label}"
-    padding: "2px 0"
+    rounded: "{rounded.control}"
+    padding: "4px 11px"
+  eye-tab-active:
+    backgroundColor: "{colors.eye-atlas}"
+    textColor: "{colors.accent-ink}"
+    typography: "{typography.navigation}"
+    rounded: "{rounded.tab}"
+    padding: "0 14px 0 10px"
   input:
     backgroundColor: "{colors.ground}"
     textColor: "{colors.text}"
-    rounded: "{rounded.square}"
+    rounded: "{rounded.control}"
     padding: "6px 8px"
-  eye-navigation:
-    textColor: "{colors.text-dim}"
-    rounded: "{rounded.panel}"
-    padding: "10px 16px"
-  filter-chip:
-    textColor: "{colors.text-dim}"
-    typography: "{typography.label}"
-    padding: "6px 9px"
   frame:
     backgroundColor: "{colors.panel}"
-    rounded: "{rounded.panel}"
-    padding: "14px"
-  route-card:
-    textColor: "{colors.text}"
-    padding: "15px 13px"
+    rounded: "{rounded.control}"
+    padding: "12px"
 ---
 
 # Design System: Archeion viewer
 
-<!-- Finish review: initial full review returned fix; both material fixes were scored resolved on the verdict pass. Final disposition: ship at the two-fix scope. No accessibility certification or whole-product approval is claimed. -->
-
 ## Overview
 
-**Creative North Star: "Four instruments, one map"**
+**Creative North Star: "Nothing that hasn't earned its place"**
 
-The owner supplied cyan/amber science fiction HUD references to replace the quiet neutral viewer. Ink-blue surfaces, structural brackets, luminous routes, and distinct instrument palettes make architecture exploration expressive while familiar controls keep the map usable.
+A working tool first. Someone who uses similar tools should know where everything is
+before they notice the style. The owner's brief asks for edgy, Star Wars and Star Trek
+science fiction, a little corporate, crafted, and free of anything that reads as
+AI-generated. The world therefore lends only type, palette, density, and one signature
+move, and never a fake control panel: controls stay ordinary controls.
 
-The architecture stays spatially stable as Atlas, Tracer, Radar, and Sonar change its reading. Motion explains entry into a scope and progress through a prepared flow. Resource outlines and repository identity carry real distinctions; decoration never claims traffic was observed.
+**The Ponytail Rule.** Before adding anything, ask whether it needs to exist. Prefer
+removing a control, a label, or a colour to styling it. If a shape, position, or hover
+can carry a sentence, delete the sentence.
 
 **Key Characteristics:**
 
-- A dominant architecture map with compact supporting rails.
-- Four recognisable eye palettes over stable geometry.
-- Crisp structural lines, restrained corners, and readable unglowing text.
-- Continuous cutaway navigation and a visible prepared-flow token.
+- The map fills the window in every eye, and switching eyes never moves it.
+- Colour means mode, change, or problem, and nothing else.
+- Parts are told apart by drawn glyphs. Lines keep their own lanes and show direction.
+- Words appear on request, beside what they describe.
+
+**Audience (assumed, not yet tested; see [the study plan](knowledge/usability-test-plan.md)).**
+Architects and senior engineers aged 32-55, many with ADHD-like attention. So nothing is
+under 12px, the resting screen stays calm, feedback is immediate, shortcuts are visible,
+and location is always shown.
+
+## The two moves
+
+**The sweep.** One band of the active eye's colour runs under the header, turns at a
+single curve, and follows the map's left edge. The active tab grows out of it. It is
+the only large area of colour on screen and it does one job: stating the mode. Keep it
+thin. A thicker band or pill-shaped tabs would turn the reference into cosplay.
+
+**Target lock.** Hovering or selecting a part snaps corner brackets onto it, lights its
+connections, keeps its neighbours as context, and recedes everything else. A card beside
+it gives its purpose, repository, technology, owner, change state, and issues. Brackets
+appear nowhere at rest. Hover never moves anything, is ignored for touch, yields to a
+running flow, and is additive: everything it reveals remains reachable by keyboard
+through Parts and the inspector. A part inside a collapsed parent lights that parent.
+
+**Instrument details.** Four small things carry the science fiction in a professional register,
+and each reuses the lock's language or carries real information. Corner brackets frame the
+map, the same shape that locks onto a part. A short run of the mode colour opens every panel,
+card, and section rule. One scan line sweeps the map on load and on each mode change, then
+everything is still. A monospace zoom readout sits beside the zoom buttons, where 100% means
+the whole map fits. Nothing else is decorated: no grids, glows on surfaces, or invented readouts.
 
 ## Colors
 
-The frontmatter records the DOM palette from [tokens.css](packages/viewer/src/tokens.css); the light-prefixed entries are its explicit theme overrides. The active accent follows the selected eye. Component primitive references show Atlas at rest; the sidecar snippets use the live CSS variables to follow theme and eye changes.
+The frontmatter records the DOM palette from [tokens.css](packages/viewer/src/tokens.css);
+light-prefixed entries are its theme overrides. Scene colours in
+[theme.ts](packages/viewer/src/scene/theme.ts) are tuned separately.
 
-### Primary
+- **Eye colours** mark the mode, and within a mode whatever that mode is about: selected
+  structure in Atlas, the route in Tracer, changed parts in Radar, matches in Sonar.
+  Inactive tabs stay neutral until hovered, so only one mode colour shows at a time.
+- **Warn and fail** are for real problems, and are the only colours allowed to compete
+  with the mode. Red never marks a mode or a routine change. Radar is lavender so an
+  ordinary diff does not read as an outage.
+- **Neutrals** do everything else. Parts, lines, glyphs, and diff signs are neutral at rest.
 
-Atlas cyan identifies structure, selection, and structural frames. Tracer amber identifies prepared routes and their travelling token. Radar coral identifies changes. Sonar mint identifies existing capabilities and concentric beacons. Eye names, icons, and associated outlines also communicate these meanings.
-
-### Secondary
-
-Warm resource markers distinguish external resources. Warning, failure, and agent colours remain separate semantic roles; an eye accent does not redefine diagnostic meaning.
-
-### Neutral
-
-Ground is the darkest canvas, panel contains controls, and raised distinguishes hover or active surfaces. Text and secondary text form the reading hierarchy; line and line-main separate surfaces without luminous text.
-
-The Three.js scene uses the separately tuned palette in [theme.ts](packages/viewer/src/scene/theme.ts), including plate, grid, outlines, text, and light-theme blue-white surfaces. Its scene colours are intentionally not interchangeable with DOM surface values. Repository colours are stable across scopes and eyes and do not imply that a repository is a logical system.
-
-**The Meaningful Colour Rule.** Couple every colour meaning with a name, icon, shape, or explicit state. Keep diagnostic roles distinct from eye palettes.
+**The One Meaning Rule.** A colour on screen must have exactly one meaning, and that
+meaning is doubled by a word, a shape, or a sign.
 
 ## Typography
 
-Chakra Petch provides the instrument voice for headings; IBM Plex Sans carries controls and prose; IBM Plex Mono marks source paths, shortcuts, and compact metadata. All three families are bundled locally. The body uses tabular numerals.
+Antonio, a tall condensed grotesque, sets the voice in a few places: the wordmark, eye
+tabs, section headings, and names in the inspector. Keep it to single words or short
+names. IBM Plex Sans carries controls and reading, because condensed caps are slow to
+read in multi-word labels. IBM Plex Mono is for paths, routes, counts, and technology. All
+three are bundled locally, and numerals are tabular.
 
-The shared text ramp is small (0.6875rem), label (0.75rem), body (0.8125rem), title (0.9375rem), and large title (1.125rem). Map headings use the headline role and reduce to (20px) below the single-column breakpoint. Inspector names use Chakra Petch at (1.5rem); panel names use (1.3rem). These are compact application headings, not promotional display type.
-
-Use normal sentence case for explanatory copy. Reserve the spaced brand treatment for the existing wordmark. Source paths may wrap; headings must not hide part identity.
+Map labels have a screen-space floor, so they stay legible when the camera is far out. What
+no longer fits is cut with an ellipsis, and nodes are sized so that is rare.
 
 ## Layout
 
-The desktop shell has a header, flexible map workspace, and status bar. The workspace begins with a browse rail (278px), flexible map, gap (16px), and outer padding (16px 20px 12px). A selection or workspace panel adds a details rail (310px). The map occupies the freed space when details close.
+A one-row header, the map, and a thin status bar. There is no heading over the map: the
+breadcrumb names the location, and a visually hidden heading keeps the document outline.
 
-At (1600px), rails become (250px / 290px). At (1180px), workspace padding and gap become (12px), with (228px / 264px) rails when details are present. At (900px), the page scrolls in one column: map first, details second, remaining browse content below. The map has a minimum height of (460px) or (62vh), whichever is greater. Frame bodies cap at (46vh); the minimap hides. At (440px), eye icons hide and map return controls stack.
+**The Stable Space Rule.** Switching eyes never changes the camera. An open panel floats
+over the map's left side (300px), and the camera glides once to frame the map beside it, so
+a panel never hides what it lists. That move happens only because the person asked for it.
+Selecting a part adds a details rail (340px, then 320px under 1600px and 280px under
+1180px). Tracer's lanes fill the map frame without resizing the canvas.
 
-The spacing scale is a compact four-pixel rhythm. Panel bodies use (14px) inset and rail sections use (12px) gaps; retain these observed exceptions rather than expanding every panel to a generic card layout.
+At 900px the page scrolls in one column: map, details, then the panel. The sweep thins to
+5px. The hover card and minimap hide. At 440px eye icons hide. A very narrow window pans
+rather than shrinking the map past reading size.
 
-Switching eyes changes the question and visual treatment without relocating the architecture.
+## Shapes and depth
 
-## Elevation & Depth
-
-DOM depth comes mainly from tonal surfaces and one-pixel borders. The More menu is an overlay with a soft shadow, while selected rows use an inset accent stroke. The map uses nested frames, receding surroundings, resource contours, and luminous route geometry. Primary part names and repository/resource labels remain opaque as frames and routes recede; secondary details may be omitted to reduce clutter. Glow belongs to scene signals and routes; text stays sharp.
-
-**The Signal Glow Rule.** Use light to reveal a route, selection, or capability; keep reading surfaces and text unglowing.
-
-Exact overlay and selection shadows live in [.impeccable/design.json](.impeccable/design.json), alongside motion and breakpoint extensions.
-
-## Shapes
-
-The form language is predominantly rectilinear: square fields and secondary buttons, slightly softened panels and eye tabs, and a subtly rounded map enclosure. Repository badges use the smallest corner. One-pixel outlines distinguish control boundaries; accent corner brackets mark the map. Circles are meaningful markers, timeline numbers, and travelling tokens rather than a universal container shape.
+One small corner everywhere: a 2px radius on controls and a 4px cut on parts. The sweep and
+the top of the tabs are the only curves. Depth is tonal, with a soft shadow only on
+floating panels and the hover card. Light is for the lock and the flow token only, with a
+slight bloom in the dark theme, and text never glows.
 
 ## Components
 
-### Buttons and fields
+**Map.** A part is a glyph, its name, and one line of technology. Resources use a dimmer
+outline than services, so infrastructure does not outrank what architects came to see.
+A chevron means it opens; a plus would read as "added" beside Radar's diff counts. Change
+counts sit in a notch on the top border, a dot marks changed work (in Radar, hollow when
+local), and a diamond or square marks a problem. Lines keep separate lanes
+and end in arrowheads; cross-repository lines are wider and brighter. The ground is plain,
+with no grid or chart marks, since nothing there would carry information.
 
-Primary actions are filled with the active eye colour and use its contrasting ink, with a minimum height (36px). Secondary buttons are square outlined controls; map Back / Overview controls have a minimum height (34px). Filter chips have a minimum height (32px). Small utility controls are denser, so these measurements are component-specific rather than a global target-size guarantee.
+**Controls.** Parts (or Changes, Catalog), Back when there is somewhere to go back
+to, and zoom float on the map. The breadcrumb is also the way home. The minimap appears
+only when part of the map is out of view. Repository names at the bottom right light that
+repository's parts on hover or focus, and a click keeps them lit. Theme, saved views, and map
+information live in the `⋯` menu.
 
-Text actions use an accent underline. Fields use the ground surface, square corners, one-pixel outlines, and an accent caret. Hover raises the outline contrast. Keyboard focus is a two-pixel accent outline with a one-pixel offset. Disabled buttons reduce opacity. The sidecar carries the actual variants and their hover/focus states.
+**Radar.** The toggle carries a diff count, such as `+2 -2 ~5 ?3`, so the size of a change
+reads with the panel closed. The panel is a diff of the architecture: Parts, Dependencies,
+Repeated requests, Unmapped files, and Unresolved, one line each, marked `+`, `-`, `~`, `?`,
+or a failure square. Parts state how much they grew (`+6 files`), on the row and on the map,
+sorted so the largest reads first. That is a fact for a person to judge, never a verdict. A chevron expands the explanation, basis, and source evidence in place. No numeric
+risk score implies certainty. A new mapped responsibility keeps one `reuse <provider>` line
+at rest. "New mapped" does not claim the code was just created, and a candidate does not
+establish duplication.
 
-### Navigation and panels
+**Sonar.** One line per part: glyph, name, reuse cue. Rings mark matches only when a filter
+narrows the set. Selecting a part adds related reuse guidance and the explicit relationship
+behind it. Keyword matching is local and deterministic, with no ranking score.
 
-Eye controls combine a distinct icon, name, and purpose. Their selected state adds the eye-coloured border and a lightly tinted panel fill. Breadcrumbs show location; persistent Back and Overview controls sit above the map. The More menu contains saved investigations and workspace information. Opening a part exposes a concise inspector: identity, purpose, resource type, connections, and relevant flows lead; evidence and technical metadata expand on demand.
+**Tracer.** Requests and Prepared flows hold one position in the toolbar. In Requests, client
+calls sit on the left and serving routes on the right, joined by curves: solid and bright when
+matched, dashed when unverified. Known routes with no mapped call stay visible, marked uncalled.
+Each card is two lines. A short strip below holds the selected request, with sources on request.
+Prepared flows list in the panel. Choosing one closes the panel, so the map and its player
+take over; pressing Prepared flows again brings the steps back.
 
-Sonar begins with capabilities browsed by purpose, the owner's confirmed entry point. Rows surface purpose and reuse cues; category/repository filters are secondary and collapsed initially. Optional keyword matching is local and deterministic. There are no ranking scores or query-language requirements.
+**Inspector.** Glyph, kind, repositories, technology, and owner on one line, then purpose, rules,
+and connections, with evidence and metadata expanding on demand. Rules stay in plain view because
+they are what a change gets judged against. A frame whose eye or content
+already names it hides its title and keeps its accessible name.
 
-### Map and prepared flows
+## Motion
 
-Scope changes use a continuous cutaway camera flight (720ms) with cubic ease-in-out. Tracer uses a screen-legible travelling circle, halo, tail, and route trail; a hop travels for (1150ms), then dwells for (850ms). Playback waits for the camera to settle. Pause and step controls remain explicit, and Escape returns one scope.
-
-CSS state transitions range from (120ms) to (200ms) using the shared ease-out curve. Reduced motion effectively removes CSS transitions, places the camera immediately, and skips route travel while retaining a longer playback dwell (2000ms). The canvas is demand-rendered; do not introduce ambient motion at rest. These are implementation rules, not measured performance claims.
+Quick and rare. Controls respond in about 120ms with a 1px press. The panel wipes open in
+140ms. Scope changes fly for 720ms; a flow hop travels for 1150ms and dwells for 850ms. Nothing
+moves at rest, and the canvas renders on demand. Reduced motion places the camera immediately,
+skips route travel, and keeps a longer dwell.
 
 ## Do's and Don'ts
 
 ### Do
 
-- **Do** preserve the learned map when switching eyes.
-- **Do** distinguish repository identity from logical system and external-resource identity.
-- **Do** keep Back, Overview, pause, and step actions reachable alongside the map.
-- **Do** show purpose and reuse information before technical evidence expansions.
-- **Do** respect reduced motion and pair colour with text, icon, or shape.
+- **Do** preserve the camera when switching eyes, and name a change of framing in the code.
+- **Do** keep unknowns visible, as a sign, a dashed shape, or a count, however short the copy gets.
+- **Do** keep Back, pause, and step reachable beside the map.
+- **Do** pair every colour with a word, a shape, or a sign.
 
 ### Don't
 
 - **Don't** invent telemetry, decorative metrics, ranking scores, or research claims.
 - **Don't** present prepared flows as observed traffic or connected neighbours as proven impact.
-- **Don't** glow text, flash signals, or run decorative motion at rest.
-- **Don't** copy franchise artwork or replace familiar controls with unexplained HUD glyphs.
+- **Don't** glow text, flash signals, or add motion at rest.
+- **Don't** imitate a fictional interface's controls, bezels, or artwork, or use franchise names,
+  fonts, or marks.
+- **Don't** bring back chamfered octagons, mesh grids, neon on navy, or colour-coded repositories
+  at rest. They read as generated, and each was tried and removed. Corner brackets belong to the
+  lock and the map frame only; scattered on panels or buttons they become costume.
+- **Don't** add a second scan, a looping sweep, or a readout that is not real data.

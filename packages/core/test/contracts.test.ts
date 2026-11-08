@@ -48,6 +48,11 @@ describe("graph contract", () => {
     expect(graphSchema.safeParse(minimalGraph()).success).toBe(true);
   });
 
+  it("loads legacy version-one graphs without request records", () => {
+    expect(graphSchema.parse(minimalGraph()).requests).toEqual([]);
+    expect(graphSchema.parse(minimalGraph()).endpoints).toEqual([]);
+  });
+
   it("requires explicit nulls rather than missing fields", () => {
     const graph = minimalGraph();
     delete (graph.parts[0] as Partial<(typeof graph.parts)[0]>).parent;

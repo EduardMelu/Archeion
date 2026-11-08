@@ -1,53 +1,51 @@
-@import "@fontsource/chakra-petch/latin-500.css";
-@import "@fontsource/chakra-petch/latin-600.css";
+@import "@fontsource/antonio/latin-500.css";
+@import "@fontsource/antonio/latin-600.css";
 @import "@fontsource/ibm-plex-sans/latin-400.css";
 @import "@fontsource/ibm-plex-sans/latin-500.css";
 @import "@fontsource/ibm-plex-sans/latin-600.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 
-/* Each eye owns its instrument palette. Scene colours are mirrored in scene/theme.ts. */
+/* Each eye owns one colour, which also signals the mode. Scene colours mirror these in scene/theme.ts. */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #050e17;
-  --panel: #091925;
-  --raised: #102735;
-  --line: #294451;
-  --line-main: #4f7c8c;
-  --text: #e7f2f7;
-  --text-dim: #99afbd;
-  --accent: #43deec;
-  --accent-ink: #050e17;
-  --resource: #ffbd66;
-  --eye-atlas: #43deec;
-  --eye-tracer: #ffbd66;
-  --eye-radar: #ff8190;
-  --eye-sonar: #69ebbd;
-  --warn: #f2b84b;
-  --fail: #ff5a66;
-  --agent: #b69cff;
+  --ground: #08090b;
+  --panel: #121418;
+  --raised: #1d2026;
+  --line: #2c3037;
+  --line-main: #565d68;
+  --text: #efece6;
+  --text-dim: #a9acb0;
+  --accent: #9ac1f0;
+  --accent-ink: #08090b;
+  --eye-atlas: #9ac1f0;
+  --eye-tracer: #f5a742;
+  --eye-radar: #c5a3ff;
+  --eye-sonar: #54d6a6;
+  --warn: #ffcb47;
+  --fail: #ff4438;
+  --agent: #efece6;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --ground: #f3f4f6;
+  --ground: #eef0f2;
   --panel: #ffffff;
-  --raised: #eaecf0;
-  --line: #b4bac6;
-  --line-main: #7b8494;
-  --text: #14171d;
-  --text-dim: #525c6b;
-  --accent: #00707f;
+  --raised: #e4e7ea;
+  --line: #c2c8cf;
+  --line-main: #7d8792;
+  --text: #14171c;
+  --text-dim: #4d5763;
+  --accent: #1c5fa8;
   --accent-ink: #ffffff;
   --warn: #8a5a00;
   --fail: #c2202c;
-  --agent: #6a3fd6;
-  --resource: #865000;
-  --eye-atlas: #00707f;
-  --eye-tracer: #885000;
-  --eye-radar: #ae3146;
-  --eye-sonar: #006c4d;
+  --agent: #14171c;
+  --eye-atlas: #1c5fa8;
+  --eye-tracer: #8a5200;
+  --eye-radar: #6b3fc4;
+  --eye-sonar: #0a6b4f;
 }
 
 :root[data-eye="tracer"] {
@@ -61,14 +59,15 @@
 }
 
 :root {
-  --font-head: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-head: "Antonio", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --font-label: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --text-xs: 0.6875rem;
-  --text-sm: 0.75rem;
-  --text-md: 0.8125rem;
-  --text-lg: 0.9375rem;
-  --text-xl: 1.125rem;
+  /* Sized for long sessions and readers past 40: nothing on screen is smaller than 12px. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -93,7 +92,7 @@ body,
 body {
   background: var(--ground);
   color: var(--text);
-  font: 400 var(--text-md) / 1.45 var(--font-label);
+  font: 400 var(--text-md) / 1.5 var(--font-label);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -140,12 +139,12 @@ kbd {
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--line-main) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -154,7 +153,7 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--line);
+  background: var(--line-main);
 }
 
 a {

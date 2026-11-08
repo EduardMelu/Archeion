@@ -4,14 +4,14 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Color, type Group, HalfFloatType, type Mesh, type OrthographicCamera } from "three";
 import { partVisuals, triage } from "../logic/emphasis";
 import { computeFrames, type Frame, fitZoom, type Rect, worldBox } from "../logic/frames";
-import { type GraphIndex, scopeGraph } from "../logic/graphIndex";
+import { type GraphIndex, scopeGraph, visibleIn } from "../logic/graphIndex";
 import type { Point } from "../logic/layoutPolicy";
+import { activeTrace } from "../logic/requests";
 import { chamferRoute, pointAlong } from "../logic/route";
 import { dyedEdges, hopView } from "../logic/tracer";
 import { scopeKey, scopePath, useStore } from "../store";
 import { cameraControl } from "./control";
 import { toWorld } from "./Edges";
-import { MapGrid } from "./MapGrid";
 import {
   debugEnabled,
   easeInOut,
@@ -24,6 +24,8 @@ import {
 import { type SceneModel, ScopeLayer } from "./ScopeLayer";
 import { sceneTheme } from "./theme";
 
+// An open panel takes this much of the map's left side, so the fit frames what stays visible.
+const PANEL_INSET = 320;
 const ROOT_MARGIN = 1.1;
 const SCOPE_MARGIN = 1.12;
 const MIN_READABLE_SCALE = 0.5;
@@ -50,6 +52,7 @@ function CameraRig() {
   const frames = useActiveFrames(index, scope);
   const frame = frames.at(-1);
   const lower = useQuality((s) => s.lower);
+  const panelOpen = useStore((s) => s.railOpen || s.left === "trails");
 
   const flight = useRef<{
     fromX: number;
@@ -69,20 +72,23 @@ function CameraRig() {
   const target = useMemo(() => {
     if (!frame) return null;
     const margin = frame.scope ? SCOPE_MARGIN : ROOT_MARGIN;
+    // In the single-column layout the panel sits below the map and covers nothing.
+    const inset = panelOpen && window.innerWidth > 900 ? PANEL_INSET : 0;
+    const visible = { width: size.width - inset, height: size.height };
     // On a very narrow window the map is panned rather than shrunk past reading.
-    const zoom = Math.max(fitZoom(frame.rect, size, margin), MIN_READABLE_SCALE / frame.scale);
-    return { rect: frame.rect, zoom };
-  }, [frame, size]);
+    const zoom = Math.max(fitZoom(frame.rect, visible, margin), MIN_READABLE_SCALE / frame.scale);
+    return { rect: frame.rect, zoom, x: frame.rect.cx - inset / (2 * zoom) };
+  }, [frame, size, panelOpen]);
 
   useEffect(() => {
     if (!target) return;
-    const { rect, zoom } = target;
+    const { rect, zoom, x } = target;
     appliedScope.current = frame?.scope;
     baseZoom.current = zoom;
     if (!placed.current || motion.reduced) {
       placed.current = true;
       flight.current = null;
-      camera.position.set(rect.cx, rect.cy, 100);
+      camera.position.set(x, rect.cy, 100);
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
       // Picking reads this matrix, and on a slow device a click can beat the first frame.
@@ -92,7 +98,7 @@ function CameraRig() {
         fromX: camera.position.x,
         fromY: camera.position.y,
         fromZoom: camera.zoom,
-        toX: rect.cx,
+        toX: x,
         toY: rect.cy,
         toZoom: zoom,
         t: 0,
@@ -188,7 +194,7 @@ function CameraRig() {
         fromX: camera.position.x,
         fromY: camera.position.y,
         fromZoom: camera.zoom,
-        toX: target.rect.cx,
+        toX: target.x,
         toY: target.rect.cy,
         toZoom: target.zoom,
         t: motion.reduced ? 1 : 0,
@@ -238,6 +244,12 @@ function CameraRig() {
       w: size.width / camera.zoom,
       h: size.height / camera.zoom,
     });
+    cameraControl.onZoom?.(camera.zoom / baseZoom.current);
+    if (placed.current && !cameraControl.drawn) {
+      cameraControl.drawn = true;
+      // This callback runs before the frame renders; the next tick comes after it is on screen.
+      requestAnimationFrame(() => cameraControl.onDrawn?.());
+    }
   }, -1);
 
   return null;
@@ -247,6 +259,8 @@ function CameraRig() {
 function FlowRunner({ frames }: { frames: Frame[] }) {
   const invalidate = useThree((s) => s.invalidate);
   const flowId = useStore((s) => s.flowId);
+  const requestId = useStore((s) => s.requestId);
+  const traceRun = useStore((s) => s.traceRun);
   const flowStep = useStore((s) => s.flowStep);
   const playing = useStore((s) => s.playing);
   const eye = useStore((s) => s.eye);
@@ -261,13 +275,14 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
   const run = useRef({
     step: null as number | null,
     flowId: null as string | null,
+    traceRun: -1,
     phase: "idle" as "idle" | "wait" | "travel" | "dwell",
     t: 0,
   });
 
   const flow = useMemo(
-    () => index?.graph.flows.find((f) => f.id === flowId) ?? null,
-    [index, flowId],
+    () => (index ? activeTrace(index, flowId, requestId) : null),
+    [index, flowId, requestId],
   );
   const tokenColor = useMemo(() => new Color(theme.accent).multiplyScalar(theme.glow), [theme]);
 
@@ -286,16 +301,17 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
   }, [index, flow, flowStep, frames, layouts]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are the wake-up triggers.
-  useEffect(() => invalidate(), [flowStep, playing, hop, eye, invalidate]);
+  useEffect(() => invalidate(), [flowStep, playing, hop, eye, traceRun, invalidate]);
 
   useFrame((state, delta) => {
     const r = run.current;
     const store = useStore.getState();
     const mesh = tokenMesh.current;
-    if (flowStep !== r.step || flowId !== r.flowId) {
+    if (flowStep !== r.step || (flow?.id ?? null) !== r.flowId || traceRun !== r.traceRun) {
       r.step = flowStep;
-      r.flowId = flowId;
-      r.phase = flowStep === null ? "idle" : "wait";
+      r.flowId = flow?.id ?? null;
+      r.traceRun = traceRun;
+      r.phase = !flow || flowStep === null ? "idle" : "wait";
       r.t = 0;
       tokenState.edge = hop?.edge ?? null;
       tokenState.progress = 0;
@@ -404,8 +420,11 @@ function Scene() {
   const selection = useStore((s) => s.selection);
   const matches = useStore((s) => s.matches);
   const flowId = useStore((s) => s.flowId);
+  const requestId = useStore((s) => s.requestId);
   const flowStep = useStore((s) => s.flowStep);
   const pingToken = useStore((s) => s.pingToken);
+  const hovered = useStore((s) => s.hovered);
+  const hoveredRepo = useStore((s) => s.hoveredRepo);
   const themeName = useStore((s) => s.theme);
   const layouts = useStore((s) => s.layouts);
   const frames = useActiveFrames(index, scope);
@@ -429,15 +448,41 @@ function Scene() {
 
   const model = useMemo<SceneModel | null>(() => {
     if (!index) return null;
-    const flow = eye === "tracer" ? (index.graph.flows.find((f) => f.id === flowId) ?? null) : null;
+    const flow = eye === "tracer" ? activeTrace(index, flowId, requestId) : null;
+    const request =
+      eye === "tracer"
+        ? (index.graph.requests.find((item) => item.id === requestId) ?? null)
+        : null;
     const selectedPart = selection?.type === "part" ? selection.id : null;
     const visible = (index.children.get(scope) ?? []).map((p) => p.id);
-    const selectedConnections = new Set(selection?.type === "edge" ? selection.connections : []);
+    const selectedConnections = new Set(
+      selection?.type === "edge"
+        ? selection.connections
+        : request?.connection
+          ? [request.connection]
+          : [],
+    );
+    // A running trace owns the map's emphasis; hovering must not interrupt what it explains.
+    const traced = flow !== null && flowStep !== null;
+    const hoverTarget = traced ? null : hovered;
+    const repoTarget = traced ? null : hoveredRepo;
     return {
       index,
-      visuals: partVisuals(index, { eye, scope, selected: selectedPart, matches, flow, flowStep }),
+      visuals: partVisuals(index, {
+        eye,
+        scope,
+        selected: selectedPart,
+        matches,
+        flow,
+        flowStep,
+        request,
+        hovered: hoverTarget,
+        hoveredRepo: repoTarget,
+      }),
       marks: triage(index, visible).marks,
       selectedPart,
+      hoveredPart: hoverTarget ? (visibleIn(index, scope, hoverTarget) ?? hoverTarget) : null,
+      hoveredRepo: repoTarget,
       selectedConnections,
       flow,
       flowStep,
@@ -446,7 +491,20 @@ function Scene() {
       pingToken,
       sonarActive: eye === "sonar" && matches.length > 0,
     };
-  }, [index, eye, scope, selection, matches, flowId, flowStep, pingToken, themeName]);
+  }, [
+    index,
+    eye,
+    scope,
+    selection,
+    matches,
+    flowId,
+    requestId,
+    flowStep,
+    pingToken,
+    themeName,
+    hovered,
+    hoveredRepo,
+  ]);
 
   const invalidate = useThree((s) => s.invalidate);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw whenever the model changes.
@@ -560,7 +618,7 @@ function Effects() {
         mipmapBlur
         luminanceThreshold={1}
         luminanceSmoothing={0.1}
-        intensity={0.32}
+        intensity={0.18}
         radius={0.5}
       />
     </EffectComposer>
@@ -575,12 +633,7 @@ function ThemeBackground() {
   const invalidate = useThree((s) => s.invalidate);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw when the theme changes.
   useEffect(() => invalidate(), [theme, invalidate]);
-  return (
-    <>
-      <color attach="background" args={[theme.ground]} />
-      <MapGrid theme={theme} />
-    </>
-  );
+  return <color attach="background" args={[theme.ground]} />;
 }
 
 function DebugBridge() {
@@ -588,6 +641,24 @@ function DebugBridge() {
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
+    cameraControl.screenOf = (id) => {
+      const { index, scope, layouts } = useStore.getState();
+      if (!index) return null;
+      const frames = computeFrames(layouts, scopePath(index, scope), scopeKey);
+      for (const frame of [...frames].reverse()) {
+        const box = layouts[scopeKey(frame.scope)]?.nodes[id];
+        if (!box) continue;
+        const rect = worldBox(frame, box);
+        const bounds = gl.domElement.getBoundingClientRect();
+        return {
+          x: bounds.left + bounds.width / 2 + (rect.cx - camera.position.x) * camera.zoom,
+          y: bounds.top + bounds.height / 2 - (rect.cy - camera.position.y) * camera.zoom,
+          w: rect.w * camera.zoom,
+          h: rect.h * camera.zoom,
+        };
+      }
+      return null;
+    };
     if (!debugEnabled) return;
     (window as unknown as Record<string, unknown>).__archeion = {
       store: useStore,
@@ -597,24 +668,7 @@ function DebugBridge() {
       camera: () => ({ x: camera.position.x, y: camera.position.y, zoom: camera.zoom }),
       moving: () => cameraControl.moving(),
       /** Where a visible part is drawn, in page coordinates, for tests that click the canvas. */
-      screenOf: (id: string) => {
-        const { index, scope, layouts } = useStore.getState();
-        if (!index) return null;
-        const frames = computeFrames(layouts, scopePath(index, scope), scopeKey);
-        for (const frame of [...frames].reverse()) {
-          const box = layouts[scopeKey(frame.scope)]?.nodes[id];
-          if (!box) continue;
-          const rect = worldBox(frame, box);
-          const bounds = gl.domElement.getBoundingClientRect();
-          return {
-            x: bounds.left + bounds.width / 2 + (rect.cx - camera.position.x) * camera.zoom,
-            y: bounds.top + bounds.height / 2 - (rect.cy - camera.position.y) * camera.zoom,
-            w: rect.w * camera.zoom,
-            h: rect.h * camera.zoom,
-          };
-        }
-        return null;
-      },
+      screenOf: cameraControl.screenOf,
       /** The opened scope's frame, in page coordinates. */
       frameOnScreen: () => {
         const { index, scope, layouts } = useStore.getState();

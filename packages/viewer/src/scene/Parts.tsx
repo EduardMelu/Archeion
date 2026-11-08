@@ -1,12 +1,14 @@
-import chakra600 from "@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff?url";
+import type { Part } from "@archeion/core/contracts";
+import antonio600 from "@fontsource/antonio/files/antonio-latin-600-normal.woff?url";
 import mono400 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff?url";
 import sans400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff?url";
 import sans500 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff?url";
-import { Text } from "@react-three/drei";
+import { Line, Text } from "@react-three/drei";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Mesh } from "three";
 import type { Tone } from "../logic/emphasis";
+import { KIND_GLYPHS } from "../logic/kindGlyphs";
 import { safeLabel } from "../logic/labels";
 import type { NodeBox } from "../logic/layoutPolicy";
 import { cameraControl } from "./control";
@@ -14,24 +16,46 @@ import { applyPartTheme, partMaterial, setColor } from "./materials";
 import { approach, frameDelta, motion } from "./motion";
 import type { SceneTheme } from "./theme";
 
-export const FONTS = { heading: chakra600, label: sans500, body: sans400, mono: mono400 };
+export const FONTS = { heading: antonio600, label: sans500, body: sans400, mono: mono400 };
 
 // Font files are bundled. Any glyph outside them is replaced by safeLabel, so this local path is
 // never fetched; it exists so the text library can never reach out to its default CDN.
 const NO_FONT_CDN = "/no-fallback-fonts";
 
 const PAD = 48;
-const NAME_SIZE = 15;
-const DETAIL_SIZE = 11;
-const STUB_SIZE = 12;
-const BADGE_SIZE = 10.5;
-const SANS_ADVANCE = 0.53;
+const NAME_SIZE = 16;
+const DETAIL_SIZE = 12;
+const STUB_SIZE = 12.5;
+const BADGE_SIZE = 11.5;
+const SANS_ADVANCE = 0.5;
 const MONO_ADVANCE = 0.6;
+const GLYPH_ROOM = 32;
+
+/** A kind's polylines as drawable pairs, centred on the origin with y up. Computed once per kind. */
+const glyphSegments = new Map<Part["kind"], [number, number][]>();
+function segmentsFor(kind: Part["kind"]) {
+  let segments = glyphSegments.get(kind);
+  if (!segments) {
+    segments = KIND_GLYPHS[kind].flatMap((line) =>
+      line.flatMap(([x, y], i): [number, number][] => {
+        const start = line[i - 1];
+        return start
+          ? [
+              [start[0] - 12, 12 - start[1]],
+              [x - 12, 12 - y],
+            ]
+          : [];
+      }),
+    );
+    glyphSegments.set(kind, segments);
+  }
+  return segments;
+}
 
 // Legibility floor: labels never draw smaller than this on screen, however far the camera is out.
 // They grow inside the box, and what no longer fits is cut at a character with an ellipsis, so the
 // layout never changes. The zoom is bucketed so text is only re-laid out at these steps, not per frame.
-const FLOOR = { name: 12, detail: 10, stub: 10.5, badge: 10 };
+const FLOOR = { name: 13.5, detail: 12, stub: 12, badge: 12 };
 const ZOOM_BUCKETS = [1, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6, 0.55, 0.5, 0.45];
 const MAX_LABEL_SCALE = 2;
 
@@ -90,14 +114,14 @@ export interface PartBoxProps {
   box: NodeBox;
   name: string;
   detail: string;
-  meta: string;
-  identity: string;
+  kind: Part["kind"];
   tone: Tone;
   badge: string | null;
   blip: "none" | "solid" | "hollow";
-  tag: string | null;
   agent: boolean;
   selected: boolean;
+  /** A trace is active, so unrelated parts recede further than they do at rest. */
+  recede: boolean;
   hasInside: boolean;
   resource: boolean;
   unknown: boolean;
@@ -113,6 +137,7 @@ export interface PartBoxProps {
   order: number;
   pingToken: number;
   onActivate: (id: string) => void;
+  onHover?: (id: string | null) => void;
 }
 
 export const PartBox = memo(function PartBox(props: PartBoxProps) {
@@ -124,15 +149,15 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
   const [zoomBucket, setZoomBucket] = useState(1);
 
   const texts = useRef<(TextMesh | null)[]>([]);
-  const nameAlphaTarget = 1;
-  const detailAlphaTarget = tone === "dim" ? 0 : 1;
+  const glyph = useRef<{ material: { opacity: number } } | null>(null);
+  const nameAlphaTarget = tone === "dim" && props.recede ? 0.45 : 1;
+  const detailAlphaTarget = tone === "dim" ? 0.45 : 1;
   const current = useRef({
     alpha: TONE_ALPHA[tone],
     focus: tone === "focus" ? 1 : 0,
     context: tone === "context" ? 1 : 0,
     selected: selected ? 1 : 0,
     ping: 0,
-    sweep: 0,
     nameAlpha: nameAlphaTarget,
     detailAlpha: detailAlphaTarget,
     strength: -1,
@@ -140,17 +165,14 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
 
   useLayoutEffect(() => {
     applyPartTheme(material, theme);
-    setColor(material, "uIdentity", props.identity);
     if (props.resource) {
-      setColor(material, "uLine", theme.resource);
-      setColor(material, "uLineMain", theme.resource);
+      setColor(material, "uLine", theme.line);
     }
     setColor(material, "uBlipColor", props.agent ? theme.agent : theme.accent);
     setColor(material, "uMarkColor", props.mark === "error" ? theme.fail : theme.warn);
     if (props.isAgentKind) setColor(material, "uLine", theme.agent);
     (material.uniforms.uSize as { value: number[] }).value = [box.w, box.h];
     (u.uDashed as { value: number }).value = props.unknown ? 1 : 0;
-    (u.uChamfer as { value: number }).value = props.resource ? 1 : 0;
     (u.uNotch as { value: number }).value = props.hasInside ? 1 : 0;
     (u.uMark as { value: number }).value =
       props.mark === "error" ? 2 : props.mark === "warning" ? 1 : 0;
@@ -158,7 +180,7 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       props.blip === "solid" ? 1 : props.blip === "hollow" ? 2 : 0;
     (u.uFillAlpha as { value: number }).value = stub ? 0 : props.extractedOnly ? 0.55 : 1;
     (u.uShadow as { value: number }).value = stub ? 0 : theme.shadow;
-    (u.uMeta as { value: number }).value = !stub && props.meta ? 1 : 0;
+    (u.uBeacon as { value: number }).value = stub ? 0 : 1;
     invalidate();
   }, [
     material,
@@ -175,14 +197,7 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     props.hasInside,
     props.blip,
     props.extractedOnly,
-    props.identity,
-    props.meta,
   ]);
-
-  useEffect(() => {
-    current.current.sweep = motion.reduced || theme.style !== 2 ? 0 : 0.001;
-    invalidate();
-  }, [theme.style, invalidate]);
 
   // Wake the frame loop when a decision changes; useFrame eases to it and goes back to sleep.
   // biome-ignore lint/correctness/useExhaustiveDependencies: tone and selected are wake-up triggers.
@@ -228,8 +243,7 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       c.selected !== chosen ||
       nameAlpha !== nameAlphaTarget ||
       detailAlpha !== detailAlphaTarget ||
-      c.ping > 0 ||
-      c.sweep > 0;
+      c.ping > 0;
     (u.uAlpha as { value: number }).value = c.alpha;
     (u.uFocus as { value: number }).value = c.focus;
     (u.uContext as { value: number }).value = c.context;
@@ -239,15 +253,11 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       if (c.ping >= 1) c.ping = 0;
       (u.uPing as { value: number }).value = c.ping;
     }
-    if (c.sweep > 0) {
-      c.sweep += frameDelta(delta) / 0.9;
-      if (c.sweep >= 1) c.sweep = 0;
-      (u.uSweep as { value: number }).value = c.sweep;
-    }
     if (textChanged) {
       texts.current.forEach((text, i) => {
         if (text) text.fillOpacity = (i === 1 ? detailAlpha : nameAlpha) * strength;
       });
+      if (glyph.current) glyph.current.material.opacity = nameAlpha * strength;
     }
     if (moving) invalidate();
   });
@@ -272,12 +282,15 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     : scaleFor(NAME_SIZE, FLOOR.name, zoomBucket);
   const detailScale = scaleFor(DETAIL_SIZE, FLOOR.detail, zoomBucket);
   const badgeScale = scaleFor(BADGE_SIZE, FLOOR.badge, zoomBucket);
-  const hasRightMark = props.mark !== null || props.blip !== "none";
-  const textWidth = box.w - (stub ? 16 : 28) - (hasRightMark ? 26 : 0);
+  // A change blip sits below the name's line; only a triage mark competes with it for width.
+  const hasRightMark = props.mark !== null;
+  const glyphRoom = stub ? 0 : GLYPH_ROOM * nameScale;
+  const textLeft = left + glyphRoom;
+  const textWidth = box.w - (stub ? 16 : 28) - (hasRightMark ? 26 : 0) - glyphRoom;
   const name = stub
     ? fit(props.name, textWidth, STUB_SIZE * nameScale, SANS_ADVANCE)
     : fit(props.name, textWidth, NAME_SIZE * nameScale, SANS_ADVANCE);
-  const detail = props.tag ? `${props.tag} · ${props.detail}` : props.detail;
+  const detail = props.detail;
   const badgeWidth = props.badge
     ? (props.badge.length * BADGE_SIZE * MONO_ADVANCE + 12) * badgeScale
     : 0;
@@ -294,17 +307,36 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
         onPointerOver={(event) => {
           event.stopPropagation();
           document.body.style.cursor = "pointer";
+          // A touch has no hover to leave, so it would strand the map in a traced state.
+          if (event.pointerType === "mouse") props.onHover?.(props.id);
         }}
         onPointerOut={() => {
           document.body.style.cursor = "";
+          props.onHover?.(null);
         }}
       >
         <planeGeometry args={[box.w, box.h]} />
       </mesh>
+      {stub ? null : (
+        <Line
+          ref={glyph as never}
+          points={segmentsFor(props.kind)}
+          segments
+          position={[left + (GLYPH_ROOM * nameScale) / 2 - 3, 0, 0]}
+          scale={0.92 * nameScale}
+          lineWidth={1.4}
+          color={props.unknown ? theme.warn : theme.textDim}
+          transparent
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+          renderOrder={order + 2}
+        />
+      )}
       <Label
         text={name}
-        x={stub ? 0 : left}
-        y={0}
+        x={stub ? 0 : textLeft}
+        y={stub ? 0 : 11}
         size={stub ? STUB_SIZE : NAME_SIZE}
         scale={nameScale}
         font={stub ? FONTS.body : FONTS.label}
@@ -313,24 +345,11 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
         anchorX={stub ? "center" : "left"}
         textRef={setText(0)}
       />
-      {!stub && props.meta ? (
-        <Label
-          text={fit(props.meta.toUpperCase(), box.w - 44, BADGE_SIZE * badgeScale, MONO_ADVANCE)}
-          x={left}
-          y={box.h / 2 - 13}
-          size={BADGE_SIZE}
-          scale={badgeScale}
-          font={FONTS.mono}
-          color={props.identity}
-          order={order + 2}
-          textRef={setText(4)}
-        />
-      ) : null}
       {!stub && detail ? (
         <Label
-          text={fit(detail, box.w - 28, DETAIL_SIZE * detailScale, MONO_ADVANCE)}
-          x={left}
-          y={-23}
+          text={fit(detail, box.w - 28 - glyphRoom, DETAIL_SIZE * detailScale, MONO_ADVANCE)}
+          x={textLeft}
+          y={-13}
           size={DETAIL_SIZE}
           scale={detailScale}
           font={FONTS.mono}

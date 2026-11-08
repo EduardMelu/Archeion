@@ -1,14 +1,24 @@
 import { Component, type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { startArtifactLoading } from "./data/load";
 import { layoutAllScopes } from "./layout/client";
+import { activeTrace } from "./logic/requests";
 import { search } from "./logic/search";
 import { cameraControl } from "./scene/control";
 import { MapCanvas } from "./scene/MapCanvas";
 import { useStore } from "./store";
 import { RadarPanel, SonarPanel, TracerPanel } from "./ui/EyePanels";
 import { Inspector } from "./ui/Inspector";
-import { Minimap, PlacedNotice, TracerCaption } from "./ui/MapOverlays";
+import {
+  HoverCard,
+  MapControls,
+  Minimap,
+  PlacedNotice,
+  RepoLegend,
+  Scan,
+  TracerCaption,
+} from "./ui/MapOverlays";
 import { Outline } from "./ui/Outline";
+import { RequestFocus } from "./ui/Requests";
 import { StatusBar } from "./ui/StatusBar";
 import { Frame } from "./ui/shared";
 import { EYES, TopBar } from "./ui/TopBar";
@@ -45,47 +55,57 @@ class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolea
 function useKeyboard() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const target = event.target as HTMLElement;
       const typing = target.matches("input, textarea, select");
       const state = useStore.getState();
+      const connectionsOpen =
+        state.eye === "tracer" &&
+        state.left === "eye" &&
+        state.tracerMode === "requests" &&
+        state.requestView === "connections";
       if (event.key === "Escape") {
         if (typing) target.blur();
         else if (state.playing) state.setPlaying(false);
+        else if (connectionsOpen) state.setRequestView("architecture");
         else state.goUp();
         return;
       }
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
 
+      const trace = state.index ? activeTrace(state.index, state.flowId, state.requestId) : null;
       const eye = EYES[Number(event.key) - 1];
       if (eye) {
         state.setEye(eye.id);
       } else if (event.key === "/") {
         event.preventDefault();
         state.setEye("sonar");
+        useStore.setState({ railOpen: true });
         requestAnimationFrame(() => document.getElementById("sonar-query")?.focus());
       } else if (event.key === " " && !target.matches("button, a, summary")) {
         // Space stops everything: playback pauses, and a camera move lands at once.
         event.preventDefault();
         cameraControl.settle();
-        if (state.eye === "tracer" && state.flowId) {
+        if (state.eye === "tracer" && trace) {
           if (state.playing) {
             state.setPlaying(false);
           } else {
-            if (state.flowStep === null) state.goToStep(0);
+            if (state.flowStep === null || state.flowStep >= trace.steps.length - 1)
+              state.goToStep(0);
             state.setPlaying(true);
           }
         }
-      } else if (event.key === "ArrowRight" && state.eye === "tracer" && state.flowId) {
+      } else if (event.key === "ArrowRight" && state.eye === "tracer" && trace) {
         state.setPlaying(false);
         state.goToStep((state.flowStep ?? -1) + 1);
-      } else if (event.key === "ArrowLeft" && state.eye === "tracer" && state.flowId) {
+      } else if (event.key === "ArrowLeft" && state.eye === "tracer" && trace) {
         state.setPlaying(false);
         if ((state.flowStep ?? 0) > 0) state.goToStep((state.flowStep ?? 0) - 1);
-      } else if (event.key === "+" || event.key === "=") {
+      } else if (!connectionsOpen && (event.key === "+" || event.key === "=")) {
         cameraControl.zoomBy(1.33);
-      } else if (event.key === "-") {
+      } else if (!connectionsOpen && event.key === "-") {
         cameraControl.zoomBy(0.75);
-      } else if (event.key === "0") {
+      } else if (!connectionsOpen && event.key === "0") {
         cameraControl.fit();
       }
     };
@@ -130,6 +150,8 @@ export function App() {
   const eye = useStore((state) => state.eye);
   const left = useStore((state) => state.left);
   const query = useStore((state) => state.query);
+  const tracerMode = useStore((state) => state.tracerMode);
+  const requestView = useStore((state) => state.requestView);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -157,8 +179,19 @@ export function App() {
   }, [index]);
 
   const scope = useStore((state) => state.scope);
-  const activeEye = EYES.find((item) => item.id === eye);
+  const railOpen = useStore((state) => state.railOpen);
   const mapTitle = (scope ? index?.parts.get(scope)?.name : null) ?? index?.graph.workspace.name;
+  const requestInMap =
+    eye === "tracer" &&
+    left === "eye" &&
+    tracerMode === "requests" &&
+    requestView === "connections";
+  const showDetails = Boolean((selection && !requestInMap) || workspaceOpen);
+  // Every eye opens on the same map. A panel floats over it on request, so nothing ever moves.
+  const eyePanel = left === "trails" || eye !== "atlas";
+  // Requests live in their lanes, so Tracer's panel only ever lists flows.
+  const lanesOwnRequests = eye === "tracer" && left === "eye" && tracerMode === "requests";
+  const showRail = !lanesOwnRequests && (railOpen || left === "trails" || !webgl);
 
   if (loadError && !index) return <Blocking message={loadError} />;
   if (!index) {
@@ -172,97 +205,31 @@ export function App() {
   return (
     <div className={s.shell} data-eye={eye}>
       <TopBar onWorkspace={() => setWorkspaceOpen((open) => !open)} workspaceOpen={workspaceOpen} />
-      <div className={s.main} data-details={Boolean(selection || workspaceOpen)}>
-        <aside
-          className={s.rail}
-          aria-label={left === "trails" ? "Saved investigations and parts" : `${eye} and parts`}
-        >
-          <EyeRail />
-          {eye === "atlas" && left === "eye" ? (
-            <div className={s.atlasIntro}>
-              <h2>See the whole system.</h2>
-              <p>Open a service to explore its modules. Follow the lines to see what connects.</p>
-              <div className={s.repoStrip} role="group" aria-label="Connected repositories">
-                {index.graph.repos
-                  .filter((repo) =>
-                    index.graph.comparison.repos.some((row) => row.repo === repo.id),
-                  )
-                  .map((repo) => (
-                    <span key={repo.id} className={s.repoChip}>
-                      {repo.name}
-                    </span>
-                  ))}
-              </div>
-            </div>
-          ) : null}
-          <Outline grow={eye === "atlas" && left === "eye"} />
-        </aside>
+      <div className={s.main} data-rail={showRail} data-details={showDetails}>
         <main className={s.mapFrame} aria-label="Architecture map">
-          <div className={s.mapHeading}>
-            <div>
-              <h1>{mapTitle}</h1>
-              <p>{activeEye?.question}</p>
-            </div>
-            <div className={s.mapNavigation}>
-              <button
-                type="button"
-                className={s.button}
-                disabled={!scope}
-                onClick={() => useStore.getState().goUp()}
-                title="Back one level (Escape)"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <path d="m7 3-5 5 5 5M2 8h12" />
-                </svg>
-                Back
-              </button>
-              <button
-                type="button"
-                className={s.button}
-                disabled={!scope && !selection}
-                onClick={() => {
-                  useStore.getState().setScope(null);
-                  useStore.getState().select(null);
-                  cameraControl.fit();
-                }}
-              >
-                Overview
-              </button>
-            </div>
-          </div>
+          <h1 className="visually-hidden">
+            {requestInMap ? index.graph.workspace.name : mapTitle}
+          </h1>
           <div className={s.mapColumn}>
-            <div className={s.mapLegend} role="group" aria-label="Map legend">
-              <span>
-                <i className={s.serviceMark} /> Service / module
-              </span>
-              <span>
-                <i className={s.resourceMark} /> External resource
-              </span>
-              <span>
-                {index.graph.comparison.repos.length}{" "}
-                {index.graph.comparison.repos.length === 1 ? "repository" : "repositories"}
-              </span>
-            </div>
             {webgl ? (
               <CanvasBoundary>
-                <div className={s.mapCanvas}>
+                <div
+                  className={s.mapCanvas}
+                  inert={requestInMap}
+                  aria-hidden={requestInMap || undefined}
+                >
                   <MapCanvas />
                 </div>
-                <Minimap />
-                <PlacedNotice />
-                <TracerCaption />
-                <div className={s.mapHint}>
-                  Click to explore <span>·</span> Scroll to zoom <span>·</span> Drag to pan{" "}
-                  <span>·</span> Esc to go back
-                </div>
+                {!requestInMap ? (
+                  <>
+                    <Scan />
+                    <Minimap />
+                    <PlacedNotice />
+                    <TracerCaption />
+                    <HoverCard />
+                    <RepoLegend />
+                  </>
+                ) : null}
               </CanvasBoundary>
             ) : (
               <div className={s.mapNotice}>
@@ -270,11 +237,22 @@ export function App() {
                 eye stay available in the panels.
               </div>
             )}
+            {requestInMap ? <RequestFocus /> : <MapControls />}
           </div>
         </main>
-        {selection || workspaceOpen ? (
+        {showRail ? (
+          <aside
+            className={`${s.rail} ${s.railOverlay}`}
+            aria-label={left === "trails" ? "Saved investigations and parts" : `${eye} and parts`}
+          >
+            {eyePanel ? <EyeRail /> : null}
+            {/* Radar and Sonar already list parts, so the outline would only repeat them. */}
+            {left === "trails" || eye === "atlas" ? <Outline grow={!eyePanel} /> : null}
+          </aside>
+        ) : null}
+        {showDetails ? (
           <aside className={`${s.rail} ${s.detailRail}`} aria-label="Details">
-            {selection ? <Inspector /> : <Workspace />}
+            {selection && !requestInMap ? <Inspector /> : <Workspace />}
           </aside>
         ) : null}
       </div>

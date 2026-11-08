@@ -122,7 +122,18 @@ const contributionSchema = z.strictObject({
   reuse: z.array(z.string()).default([]),
 });
 
+const mapBlockSchema = z.strictObject({
+  parts: z.record(z.string().min(1), z.unknown()).default({}),
+  contributes: z.record(z.string().min(1), z.unknown()).default({}),
+  links: z.array(z.unknown()).default([]),
+});
+
+const flowBlockSchema = z.strictObject({
+  steps: z.array(z.unknown()),
+});
+
 const frontmatterSchema = z.looseObject({
+  archeion: z.literal(1).optional(),
   id: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   ignore: z.array(z.string()).optional(),
@@ -346,13 +357,14 @@ function readMap(
     return at(isScalar(pair?.key) ? pair.key.range?.[0] : undefined);
   };
 
-  const data = (doc.toJS() ?? {}) as {
-    parts?: Record<string, unknown>;
-    contributes?: Record<string, unknown>;
-    links?: unknown[];
-  };
+  const parsedBlock = mapBlockSchema.safeParse(doc.toJS());
+  if (!parsedBlock.success) {
+    report("error", "invalid-map", z.prettifyError(parsedBlock.error), path, block.line);
+    return;
+  }
+  const data = parsedBlock.data;
 
-  const partEntries = Object.entries(data.parts ?? {});
+  const partEntries = Object.entries(data.parts);
   if (partEntries.length > BUDGETS.partsPerMap) {
     report(
       "error",
@@ -409,7 +421,7 @@ function readMap(
     });
   }
 
-  for (const [part, raw] of Object.entries(data.contributes ?? {})) {
+  for (const [part, raw] of Object.entries(data.contributes)) {
     const parsed = contributionSchema.safeParse(raw);
     const line = lineOfKey("contributes", part);
     if (!parsed.success) {
@@ -429,7 +441,7 @@ function readMap(
   const linksNode = doc.get("links", true) as
     | { items?: { range?: [number, number, number] }[] }
     | undefined;
-  (data.links ?? []).forEach((raw, index) => {
+  data.links.forEach((raw, index) => {
     const line = at(linksNode?.items?.[index]?.range?.[0]);
     const match = typeof raw === "string" ? LINK.exec(raw.trim()) : null;
     const verb = verbSchema.safeParse(match?.[2]);
@@ -469,7 +481,7 @@ function readFlow(
   ) => void,
 ) {
   const block = sections.blocks[0];
-  if (!front.id || !front.name || !block) {
+  if (!front.id || !front.name || !block || sections.blocks.length !== 1) {
     report(
       "error",
       "invalid-flow",
@@ -481,14 +493,25 @@ function readFlow(
   }
   const counter = new LineCounter();
   const doc = parseDocument(block.value, { lineCounter: counter });
-  const data = (doc.toJS() ?? {}) as { steps?: unknown[] };
+  if (doc.errors.length > 0) {
+    report(
+      "error",
+      "invalid-flow",
+      doc.errors[0]?.message ?? "Invalid flow block.",
+      path,
+      block.line,
+    );
+    return;
+  }
+  const parsedBlock = flowBlockSchema.safeParse(doc.toJS());
+  if (!parsedBlock.success) {
+    report("error", "invalid-flow", z.prettifyError(parsedBlock.error), path, block.line);
+    return;
+  }
+  const data = parsedBlock.data;
   const stepNodes = doc.get("steps", true) as
     | { items?: { range?: [number, number, number] }[] }
     | undefined;
-  if (doc.errors.length > 0 || !Array.isArray(data.steps)) {
-    report("error", "invalid-flow", "The flow block needs a `steps` list.", path, block.line);
-    return;
-  }
   if (data.steps.length > BUDGETS.flowSteps) {
     report(
       "error",

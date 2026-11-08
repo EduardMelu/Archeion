@@ -12,7 +12,7 @@ import { EdgeRibbon, type EdgeTone, Stations } from "./Edges";
 import { applyPartTheme, partMaterial } from "./materials";
 import { approach } from "./motion";
 import { FONTS, Label, labelStrength, PartBox, type TextMesh } from "./Parts";
-import { repositoryColor, type SceneTheme } from "./theme";
+import type { SceneTheme } from "./theme";
 
 const RESOURCE_KINDS = new Set<Part["kind"]>([
   "database",
@@ -28,6 +28,8 @@ export interface SceneModel {
   visuals: Map<string, PartVisual>;
   marks: Map<string, TriageMark>;
   selectedPart: string | null;
+  hoveredPart: string | null;
+  hoveredRepo: string | null;
   selectedConnections: Set<string>;
   flow: Flow | null;
   flowStep: number | null;
@@ -38,6 +40,13 @@ export interface SceneModel {
 }
 
 function edgeTone(edge: ScopeEdge, model: SceneModel, dyed: boolean): EdgeTone {
+  if (model.hoveredPart) {
+    return edge.from === model.hoveredPart || edge.to === model.hoveredPart ? "focus" : "dim";
+  }
+  if (model.hoveredRepo) {
+    const lit = model.visuals.get(edge.from)?.tone === "focus";
+    return lit && model.visuals.get(edge.to)?.tone === "focus" ? "focus" : "dim";
+  }
   if (edge.connections.some((id) => model.selectedConnections.has(id))) return "focus";
   const from = model.visuals.get(edge.from);
   const to = model.visuals.get(edge.to);
@@ -103,7 +112,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
   const setTitle = useCallback((mesh: TextMesh | null) => {
     titleRef.current = mesh;
   }, []);
-  const { select, open: openPart, reveal } = useStore.getState();
+  const { select, open: openPart, reveal, setHovered } = useStore.getState();
   const activate = useCallback((id: string) => openPart(id), [openPart]);
   const activateStub = useCallback(
     (id: string) => reveal(id.replace(/^stub:(in|out):/, "")),
@@ -171,7 +180,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               text={safeLabel(part.name)}
               x={0}
               y={0}
-              size={20}
+              size={24}
               font={FONTS.heading}
               color={theme.text}
               order={base + 5}
@@ -204,6 +213,8 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
           theme={theme}
           fill={frame.scope ? theme.plate : theme.ground}
           dim={
+            model.hoveredPart !== null ||
+            model.hoveredRepo !== null ||
             model.sonarActive ||
             model.eye === "radar" ||
             (model.eye === "tracer" && model.flowStep !== null)
@@ -223,14 +234,13 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
                 box={box}
                 name={nodePart.name}
                 detail=""
-                meta=""
-                identity={theme.lineMain}
+                kind={nodePart.kind}
                 tone={visuals.get(node.part)?.tone === "dim" ? "dim" : "quiet"}
                 badge={null}
                 blip="none"
-                tag={null}
                 agent={false}
                 selected={false}
+                recede={model.hoveredPart !== null || model.hoveredRepo !== null}
                 hasInside={false}
                 resource={false}
                 unknown={nodePart.kind === "unknown"}
@@ -259,22 +269,17 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               detail={
                 nodePart.tech ?? (nodePart.kind === "unknown" ? "not established" : nodePart.kind)
               }
-              meta={
-                RESOURCE_KINDS.has(nodePart.kind)
-                  ? `${nodePart.resource?.provider.toUpperCase() ?? "EXTERNAL"} · ${nodePart.kind}`
-                  : nodePart.repos.join(" + ") || "PLATFORM"
-              }
-              identity={
-                RESOURCE_KINDS.has(nodePart.kind)
-                  ? theme.resource
-                  : repositoryColor(nodePart.repos[0] ?? "platform", theme.glow === 1)
-              }
+              kind={nodePart.kind}
               tone={visual?.tone ?? "quiet"}
               badge={visual?.badge ?? null}
-              blip={visual?.blip ?? "none"}
-              tag={visual?.tag ?? null}
+              blip={
+                model.eye === "radar" || visual?.blip !== "hollow"
+                  ? (visual?.blip ?? "none")
+                  : "solid"
+              }
               agent={visual?.agent ?? false}
-              selected={model.selectedPart === node.part}
+              selected={model.selectedPart === node.part || model.hoveredPart === node.part}
+              recede={model.hoveredPart !== null || model.hoveredRepo !== null}
               hasInside={nodePart.hasInside}
               resource={RESOURCE_KINDS.has(nodePart.kind)}
               unknown={nodePart.kind === "unknown"}
@@ -289,6 +294,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               order={base + 2}
               pingToken={active ? model.pingToken : 0}
               onActivate={activate}
+              onHover={active ? setHovered : undefined}
             />
           );
         })}

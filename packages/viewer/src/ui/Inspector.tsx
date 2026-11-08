@@ -4,8 +4,9 @@ import type { GraphIndex } from "../logic/graphIndex";
 import { pathTo } from "../logic/graphIndex";
 import { motion } from "../scene/motion";
 import { useStore } from "../store";
-import { Close, Play } from "./icons";
+import { Close, KindIcon, Play } from "./icons";
 import p from "./Panels.module.css";
+import { RequestDetails } from "./Requests";
 import { EvidenceList, FailMark, Frame, ProvenanceTag, shortSha, WarnMark } from "./shared";
 import s from "./ui.module.css";
 
@@ -100,19 +101,14 @@ function PartChanges({ index, part }: { index: GraphIndex; part: Part }) {
 }
 
 function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
-  const { open, reveal, select, setScope } = useStore.getState();
+  const { open, reveal, select } = useStore.getState();
   const scope = useStore((state) => state.scope);
   const [showEvidence, setShowEvidence] = useState(false);
   const diagnostics = index.diagnostics.get(part.id) ?? [];
   const flows = index.graph.flows.filter((flow) =>
     flow.steps.some((step) => step.from === part.id || step.to === part.id),
   );
-  const parent = part.parent ? index.parts.get(part.parent) : null;
-  const repos = part.repos.map(
-    (id) => index.graph.repos.find((repo) => repo.id === id)?.name ?? id,
-  );
-  const hasDetails =
-    part.about || part.owner || part.resource || part.topics.length > 0 || part.rules.length > 0;
+  const hasDetails = part.about || part.resource || part.topics.length > 0;
 
   return (
     <>
@@ -128,6 +124,7 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
         </button>
       </div>
       <div className={p.identity}>
+        <KindIcon kind={part.kind} />
         <span className={p.kind}>
           {part.resource
             ? "Azure resource"
@@ -135,14 +132,15 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
               ? "Unresolved part"
               : part.kind}
         </span>
-        {repos.map((repo) => (
-          <span key={repo} className={p.repoBadge}>
-            {repo}
+        {part.repos.map((id) => (
+          <span key={id} className={p.repoBadge}>
+            {index.graph.repos.find((repo) => repo.id === id)?.name ?? id}
           </span>
         ))}
+        {part.tech ? <span className={p.repoBadge}>{part.tech}</span> : null}
+        {part.owner ? <span className={p.repoBadge}>{part.owner}</span> : null}
       </div>
       {part.does ? <p className={p.purpose}>{part.does}</p> : null}
-      {part.tech ? <p className={p.technology}>{part.tech}</p> : null}
       {part.resource ? <p className={`${p.technology} ${s.mono}`}>{part.resource.type}</p> : null}
       <div className={p.inspectorActions}>
         {part.hasInside && scope !== part.id ? (
@@ -153,18 +151,6 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
         {part.parent !== scope && scope !== part.id ? (
           <button type="button" className={s.button} onClick={() => reveal(part.id)}>
             Show on the map
-          </button>
-        ) : null}
-        {scope === part.id ? (
-          <button
-            type="button"
-            className={s.button}
-            onClick={() => {
-              setScope(part.parent);
-              select({ type: "part", id: part.id });
-            }}
-          >
-            Back to {parent?.name ?? "platform"}
           </button>
         ) : null}
       </div>
@@ -188,11 +174,24 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
         </section>
       ) : null}
 
+      {part.rules.length > 0 ? (
+        <>
+          <h3 className={s.sectionTitle}>Rules</h3>
+          <ul>
+            {part.rules.map((rule) => (
+              <li key={rule} className={s.evidenceRow}>
+                {rule}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
       <h3 className={s.sectionTitle}>Connected to</h3>
       <ConnectionRows index={index} part={part} />
       {flows.length > 0 ? (
         <>
-          <h3 className={s.sectionTitle}>Flows through this part</h3>
+          <h3 className={s.sectionTitle}>Flows</h3>
           <ul>
             {flows.map((flow) => (
               <li key={flow.id}>
@@ -245,12 +244,6 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
             <p className={p.description}>{part.about}</p>
           ) : null}
           <dl className={s.factGrid}>
-            {part.owner ? (
-              <>
-                <dt>Owner</dt>
-                <dd>{part.owner}</dd>
-              </>
-            ) : null}
             {part.resource ? (
               <>
                 <dt>Resource identity</dt>
@@ -264,18 +257,6 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
               </>
             ) : null}
           </dl>
-          {part.rules.length > 0 ? (
-            <>
-              <h3 className={s.sectionTitle}>Rules</h3>
-              <ul>
-                {part.rules.map((rule) => (
-                  <li key={rule} className={s.evidenceRow}>
-                    {rule}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
         </details>
       ) : null}
       <details
@@ -361,12 +342,22 @@ export function Inspector() {
   const { select } = useStore.getState();
   if (!index || !selection) return null;
 
+  if (selection.type === "request") {
+    const request = index.graph.requests.find((item) => item.id === selection.id);
+    if (!request) return null;
+    return (
+      <Frame title="Request" grow hideTitle>
+        <RequestDetails key={request.id} index={index} request={request} />
+      </Frame>
+    );
+  }
+
   if (selection.type === "part") {
     const part = index.parts.get(selection.id);
     if (!part) return null;
     // Keyed so a new selection starts at the top with its file list closed.
     return (
-      <Frame title="Inspector" grow>
+      <Frame title="Inspector" grow hideTitle>
         <PartDetails key={part.id} index={index} part={part} />
       </Frame>
     );
@@ -377,7 +368,7 @@ export function Inspector() {
     if (!removed) return null;
     const baseline = index.graph.comparison.repos.find((r) => r.repo === removed.repo)?.baseline;
     return (
-      <Frame title="Inspector" grow>
+      <Frame title="Inspector" grow hideTitle>
         <div className={s.inspectorHead}>
           <h3 className={s.inspectorName}>{removed.name}</h3>
           <button
@@ -408,9 +399,13 @@ export function Inspector() {
     .map((id) => index.connections.get(id))
     .filter((c): c is Connection => c !== undefined);
   return (
-    <Frame title={connections.length > 1 ? `${connections.length} connections` : "Connection"} grow>
+    <Frame
+      title={connections.length > 1 ? `${connections.length} connections` : "Connection"}
+      grow
+      hideTitle
+    >
       <div className={s.inspectorHead}>
-        <h3 className={s.inspectorName}>
+        <h3 className={s.sectionTitle}>
           {connections.length > 1 ? "Grouped connections" : "Connection"}
         </h3>
         <button

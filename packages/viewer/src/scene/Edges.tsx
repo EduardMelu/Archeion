@@ -9,17 +9,65 @@ import type { SceneTheme } from "./theme";
 
 export type EdgeTone = "quiet" | "dim" | "context" | "focus";
 
-const CORNER = 18;
-const STATION_RADIUS = 6.5;
+const CORNER = 8;
+const STATION_RADIUS = 3.5;
+const ARROW_LENGTH = 9;
+const ARROW_HALF_WIDTH = 4.5;
 const TONE_ALPHA: Record<EdgeTone, number> = { quiet: 1, context: 1, focus: 1, dim: 0.22 };
 
-function ribbonGeometry(points: Point[], start: number, end: number): BufferGeometry {
+function ribbonGeometry(
+  points: Point[],
+  start: number,
+  end: number,
+  arrow = false,
+): BufferGeometry {
   const data = ribbon(points, start, end);
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(data.positions, 3));
-  geometry.setAttribute("aLine", new BufferAttribute(data.lineCoords, 2));
-  geometry.setAttribute("aDistance", new BufferAttribute(data.distances, 1));
-  geometry.setIndex(new BufferAttribute(data.indices, 1));
+  const tip = points.at(-1);
+  const before = points.at(-2);
+  if (!arrow || !tip || !before) {
+    geometry.setAttribute("position", new BufferAttribute(data.positions, 3));
+    geometry.setAttribute("aLine", new BufferAttribute(data.lineCoords, 2));
+    geometry.setAttribute("aDistance", new BufferAttribute(data.distances, 1));
+    geometry.setIndex(new BufferAttribute(data.indices, 1));
+    return geometry;
+  }
+  // The arrowhead shares the ribbon's mesh and material, so it follows its colour and dimming and
+  // adds no draw call. Centred coordinates keep it solid in the ribbon's shader.
+  const length = Math.hypot(tip[0] - before[0], tip[1] - before[1]) || 1;
+  const dx = (tip[0] - before[0]) / length;
+  const dy = (tip[1] - before[1]) / length;
+  const baseX = tip[0] - dx * ARROW_LENGTH;
+  const baseY = tip[1] - dy * ARROW_LENGTH;
+  const first = data.positions.length / 3;
+  const positions = new Float32Array(data.positions.length + 9);
+  positions.set(data.positions);
+  positions.set(
+    [
+      baseX - dy * ARROW_HALF_WIDTH,
+      baseY + dx * ARROW_HALF_WIDTH,
+      0,
+      baseX + dy * ARROW_HALF_WIDTH,
+      baseY - dx * ARROW_HALF_WIDTH,
+      0,
+      tip[0],
+      tip[1],
+      0,
+    ],
+    data.positions.length,
+  );
+  const lineCoords = new Float32Array(data.lineCoords.length + 6);
+  lineCoords.set(data.lineCoords);
+  lineCoords.set([0, 1, 0, 1, 0, 1], data.lineCoords.length);
+  const distances = new Float32Array(data.distances.length + 3);
+  distances.set(data.distances);
+  const indices = new Uint16Array(data.indices.length + 3);
+  indices.set(data.indices);
+  indices.set([first, first + 1, first + 2], data.indices.length);
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("aLine", new BufferAttribute(lineCoords, 2));
+  geometry.setAttribute("aDistance", new BufferAttribute(distances, 1));
+  geometry.setIndex(new BufferAttribute(indices, 1));
   return geometry;
 }
 
@@ -43,7 +91,7 @@ export const EdgeRibbon = memo(function EdgeRibbon(props: {
   const invalidate = useThree((state) => state.invalidate);
   const material = useMemo(() => ribbonMaterial(layer), [layer]);
   const shape = useMemo(() => chamferRoute(toWorld(route), CORNER), [route]);
-  const geometry = useMemo(() => ribbonGeometry(shape, main ? 7 : 5.5, 2.8), [shape, main]);
+  const geometry = useMemo(() => ribbonGeometry(shape, main ? 4 : 3, 2, true), [shape, main]);
   const hit = useMemo(() => (onSelect ? ribbonGeometry(shape, 16, 16) : null), [shape, onSelect]);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -53,9 +101,9 @@ export const EdgeRibbon = memo(function EdgeRibbon(props: {
   const current = useRef({ alpha: TONE_ALPHA[tone], focus: tone === "focus" ? 1 : 0 });
 
   useLayoutEffect(() => {
-    // Lines carry the map, so they use the brighter of the two line tokens. Cross-repository lines
-    // read stronger through width, and the focus through colour.
-    setColor(material, "uBase", main ? theme.resource : theme.lineMain);
+    // At rest lines stay neutral. Cross-repository lines read stronger through width and brightness,
+    // so colour stays free for what is focused, changed, or unknown.
+    setColor(material, "uBase", main ? theme.lineStrong : theme.lineMain);
     setColor(material, "uFocusColor", theme.accent);
     (u.uGlow as { value: number }).value = theme.glow;
     (u.uDashed as { value: number }).value = dashed ? 1 : 0;
@@ -124,9 +172,8 @@ export const Stations = memo(function Stations(props: {
   const geometry = useMemo(() => {
     const points = new Map<string, Point>();
     for (const route of routes) {
-      for (const end of [route[0], route.at(-1)]) {
-        if (end) points.set(`${Math.round(end[0])}|${Math.round(end[1])}`, end);
-      }
+      const start = route[0];
+      if (start) points.set(`${Math.round(start[0])}|${Math.round(start[1])}`, start);
     }
     const positions: number[] = [];
     const offsets: number[] = [];

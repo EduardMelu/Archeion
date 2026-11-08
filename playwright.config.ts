@@ -23,7 +23,7 @@ export default defineConfig({
     {
       // Software WebGL, so results do not depend on the machine's GPU.
       name: "functional",
-      testMatch: /(acceptance|cli)\.spec\.ts/,
+      testMatch: /(acceptance|cli|requests)\.spec\.ts/,
       use: {
         launchOptions: {
           args: [

@@ -2,48 +2,26 @@ import type { Eye } from "@archeion/core/contracts";
 import { pathTo } from "../logic/graphIndex";
 import { cameraControl } from "../scene/control";
 import { useStore } from "../store";
-import { Fit, Minus, Moon, Plus, Sun } from "./icons";
 import s from "./ui.module.css";
 
-export const EYES: { id: Eye; label: string; question: string; purpose: string }[] = [
-  {
-    id: "atlas",
-    label: "Atlas",
-    purpose: "Structure",
-    question: "How does the system fit together?",
-  },
-  {
-    id: "tracer",
-    label: "Tracer",
-    purpose: "Data flows",
-    question: "Follow a request from start to finish.",
-  },
-  {
-    id: "radar",
-    label: "Radar",
-    purpose: "Changes",
-    question: "What changed, and what is connected to it?",
-  },
-  {
-    id: "sonar",
-    label: "Sonar",
-    purpose: "Capabilities",
-    question: "Find what the system already knows how to do.",
-  },
+export const EYES: { id: Eye; label: string; question: string }[] = [
+  { id: "atlas", label: "Atlas", question: "How does the system fit together?" },
+  { id: "tracer", label: "Tracer", question: "Follow a request from start to finish." },
+  { id: "radar", label: "Radar", question: "What changed, and what is connected to it?" },
+  { id: "sonar", label: "Sonar", question: "Find what the system already knows how to do." },
 ];
 
 function EyeIcon({ eye }: { eye: Eye }) {
   return (
     <svg
-      width="30"
-      height="30"
+      width="22"
+      height="22"
       viewBox="0 0 32 32"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.25"
+      strokeWidth="1.75"
       aria-hidden="true"
     >
-      <circle cx="16" cy="16" r="13" strokeDasharray="19 3 5 3" />
       {eye === "atlas" ? (
         <>
           <path d="M16 6v8M9 23l7-9 7 9M9 23h14" />
@@ -97,14 +75,15 @@ export function TopBar({
       <span className={s.brand}>
         <svg
           width="24"
-          height="28"
-          viewBox="0 0 24 28"
+          height="24"
+          viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="2"
           aria-hidden="true"
         >
-          <path d="m12 1 10 6v14l-10 6-10-6V7zM2 7l10 6 10-6M12 13v14M7 10v8l5 3 5-3v-8" />
+          <path d="M3 22 12 3l9 19" />
+          <circle cx="12" cy="16.5" r="2" fill="currentColor" stroke="none" />
         </svg>{" "}
         ARCHEION
       </span>
@@ -118,6 +97,7 @@ export function TopBar({
               onClick={() => {
                 setScope(null);
                 select(null);
+                cameraControl.fit();
               }}
             >
               {index.graph.workspace.name}
@@ -140,43 +120,26 @@ export function TopBar({
           ))}
         </ol>
       </nav>
+      <div className={s.eyes} role="group" aria-label="Eyes">
+        {EYES.map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            className={s.eye}
+            data-eye={item.id}
+            aria-pressed={eye === item.id && left === "eye"}
+            title={`${item.question} (${i + 1})`}
+            onClick={() => setEye(item.id)}
+          >
+            <EyeIcon eye={item.id} />
+            <strong>{item.label}</strong>
+            <span className={s.eyeKey} aria-hidden="true">
+              {i + 1}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className={s.tools}>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Zoom out"
-          title="Zoom out (-)"
-          onClick={() => cameraControl.zoomBy(0.75)}
-        >
-          <Minus />
-        </button>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Zoom in"
-          title="Zoom in (+)"
-          onClick={() => cameraControl.zoomBy(1.33)}
-        >
-          <Plus />
-        </button>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Fit the view"
-          title="Fit the view (0)"
-          onClick={() => cameraControl.fit()}
-        >
-          <Fit />
-        </button>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label={theme === "dark" ? "Use the light theme" : "Use the dark theme"}
-          title="Switch theme"
-          onClick={toggleTheme}
-        >
-          {theme === "dark" ? <Sun /> : <Moon />}
-        </button>
         <details className={s.moreMenu}>
           <summary aria-label="More options" title="More options">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
@@ -204,28 +167,16 @@ export function TopBar({
             >
               Saved views
             </button>
+            <button
+              type="button"
+              className={s.row}
+              aria-label={theme === "dark" ? "Use the light theme" : "Use the dark theme"}
+              onClick={toggleTheme}
+            >
+              {theme === "dark" ? "Light theme" : "Dark theme"}
+            </button>
           </div>
         </details>
-      </div>
-      <div className={s.eyes} role="group" aria-label="Eyes">
-        {EYES.map((item, i) => (
-          <button
-            key={item.id}
-            type="button"
-            className={s.eye}
-            data-eye={item.id}
-            aria-pressed={eye === item.id && left === "eye"}
-            title={item.question}
-            onClick={() => setEye(item.id)}
-          >
-            <EyeIcon eye={item.id} />
-            <span className={s.eyeCopy}>
-              <strong>{item.label}</strong>
-              <span className={s.eyePurpose}>{item.purpose}</span>
-            </span>
-            <kbd>{i + 1}</kbd>
-          </button>
-        ))}
       </div>
     </header>
   );

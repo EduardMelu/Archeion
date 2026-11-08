@@ -94,7 +94,7 @@ test.describe("check and build", () => {
 
   test("an unchanged rebuild writes byte-identical graph content", () => {
     const dir = path.join(fresh(), "platform");
-    cpSync(new URL("../fixtures/platform/", import.meta.url), dir, { recursive: true });
+    cpSync(new URL("../test/fixtures/platform/", import.meta.url), dir, { recursive: true });
     run("build", "-C", dir);
     const first = readFileSync(path.join(dir, ".archeion/.generated/graph.json"));
     const firstInfo = JSON.parse(
@@ -111,7 +111,7 @@ test.describe("check and build", () => {
 
   test("a missing repository is an actionable error, not a crash", () => {
     const dir = path.join(fresh(), "platform");
-    cpSync(new URL("../fixtures/platform/", import.meta.url), dir, { recursive: true });
+    cpSync(new URL("../test/fixtures/platform/", import.meta.url), dir, { recursive: true });
     rmSync(path.join(dir, "shop-web"), { recursive: true });
     const result = run("build", "-C", dir);
     expect(result.status).toBe(1);

@@ -49,7 +49,7 @@ try {
       /^dist\/viewer\/index\.html$/,
       /^dist\/viewer\/assets\/elk\.worker-.*\.js$/,
       /^dist\/viewer\/assets\/ibm-plex-sans-latin-500-normal.*\.woff$/,
-      /^dist\/viewer\/assets\/chakra-petch-latin-600-normal.*\.woff2?$/,
+      /^dist\/viewer\/assets\/antonio-latin-600-normal.*\.woff2?$/,
       /^dist\/grammars\/tree-sitter-c_sharp\.wasm$/,
       /^dist\/grammars\/tree-sitter-typescript\.wasm$/,
       /^dist\/grammars\/tree-sitter-tsx\.wasm$/,
@@ -63,6 +63,7 @@ try {
       /^dist\/docs\/AGENT-ONBOARDING\.md$/,
       /^dist\/docs\/KNOWLEDGE-FORMAT\.md$/,
       /^dist\/docs\/EXTRACTION-COVERAGE\.md$/,
+      /^dist\/docs\/UPGRADING\.md$/,
     ];
     for (const pattern of needed)
       assert(
@@ -89,11 +90,11 @@ try {
       "utf8",
     );
     for (const text of [
-      "@fontsource/chakra-petch@",
+      "@fontsource/antonio@",
       "@fontsource/ibm-plex-sans@",
       "@fontsource/ibm-plex-mono@",
       "SIL OPEN FONT LICENSE",
-      "The Chakra Petch Project Authors",
+      "The Antonio Project Authors",
       "IBM Corp.",
       "elkjs@",
       "Eclipse Public License",
@@ -138,6 +139,15 @@ try {
   step("the install is a real copy with no private dependencies", () => {
     assert(!lstatSync(installed).isSymbolicLink(), "The installed package is a symlink.");
     const manifest = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8"));
+    const expectedVersion = JSON.parse(
+      readFileSync(path.join(CLI_PACKAGE, "package.json"), "utf8"),
+    ).version;
+    assert(manifest.version === expectedVersion, "The installed package version is stale.");
+    assert(
+      execFileSync(process.execPath, [cli, "--version"], { encoding: "utf8" }).trim() ===
+        expectedVersion,
+      "The bundled CLI reports a different version from the package.",
+    );
     assert(
       !Object.keys(manifest.dependencies).some((name) => name.startsWith("@archeion/")),
       "A private workspace package is a runtime dependency.",
@@ -169,7 +179,7 @@ try {
   };
 
   const workspace = path.join(scratch, "platform");
-  cpSync(path.join(REPO, "fixtures/platform"), workspace, { recursive: true });
+  cpSync(path.join(REPO, "test/fixtures/platform"), workspace, { recursive: true });
 
   step("it scans C#, TS, and TSX with no .NET on the path", () => {
     execFileSync(process.execPath, [cli, "build", "-C", workspace], { env, stdio: "pipe" });
@@ -178,10 +188,10 @@ try {
     );
     const facts = (repo, extractor) =>
       graph.coverage.find((c) => c.repo === repo && c.extractor === extractor)?.facts ?? 0;
-    assert(facts("orders-api", "csharp") > 0, "No C# facts: the C# grammar did not load.");
+    assert(facts("backend", "csharp") > 0, "No C# facts: the C# grammar did not load.");
     assert(facts("shop-web", "typescript") >= 3, "Too few TS/TSX facts: a grammar did not load.");
-    assert(facts("orders-api", "openapi") > 0, "No OpenAPI facts.");
-    assert(facts("orders-api", "arm") > 0, "No ARM facts.");
+    assert(facts("backend", "openapi") > 0, "No OpenAPI facts.");
+    assert(facts("backend", "arm") > 0, "No ARM facts.");
     return `${graph.parts.length} parts, ${graph.connections.length} connections`;
   });
 

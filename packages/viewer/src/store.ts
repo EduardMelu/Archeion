@@ -3,12 +3,14 @@ import type { BuildInfo, Eye, Graph, Trail } from "@archeion/core/contracts";
 import { create } from "zustand";
 import { type GraphIndex, indexGraph, pathTo } from "./logic/graphIndex";
 import type { CachedLayout } from "./logic/layoutPolicy";
+import { activeTrace, requestScope } from "./logic/requests";
 import { hopView } from "./logic/tracer";
 
 export type Selection =
   | { type: "part"; id: string }
   | { type: "edge"; key: string; connections: string[] }
   | { type: "removed"; id: string }
+  | { type: "request"; id: string }
   | null;
 
 export type Theme = "dark" | "light";
@@ -35,9 +37,16 @@ interface State {
   selection: Selection;
   theme: Theme;
   left: LeftPanel;
+  railOpen: boolean;
+  hovered: string | null;
+  hoveredRepo: string | null;
   query: string;
   matches: string[];
   flowId: string | null;
+  requestId: string | null;
+  tracerMode: "requests" | "flows";
+  requestView: "connections" | "architecture";
+  traceRun: number;
   flowStep: number | null;
   playing: boolean;
   pingToken: number;
@@ -56,10 +65,16 @@ interface State {
   select: (selection: Selection) => void;
   setSonar: (query: string, matches: string[], ping: boolean) => void;
   setFlow: (flowId: string | null) => void;
+  setRequest: (requestId: string) => void;
+  setTracerMode: (mode: "requests" | "flows") => void;
+  setRequestView: (view: "connections" | "architecture") => void;
   goToStep: (step: number) => void;
   setPlaying: (playing: boolean) => void;
   toggleTheme: () => void;
   setLeft: (left: LeftPanel) => void;
+  toggleRail: () => void;
+  setHovered: (id: string | null) => void;
+  setHoveredRepo: (id: string | null) => void;
   setActiveTrail: (trail: Trail | null) => void;
   announce: (message: string) => void;
 }
@@ -80,9 +95,16 @@ export const useStore = create<State>((set, get) => ({
   selection: null,
   theme: storedTheme(),
   left: "eye",
+  railOpen: false,
+  hovered: null,
+  hoveredRepo: null,
   query: "",
   matches: [],
   flowId: null,
+  requestId: null,
+  tracerMode: "requests",
+  requestView: "connections",
+  traceRun: 0,
   flowStep: null,
   playing: false,
   pingToken: 0,
@@ -102,15 +124,24 @@ export const useStore = create<State>((set, get) => ({
           : state.selection;
       const flowId =
         state.flowId && graph.flows.some((f) => f.id === state.flowId) ? state.flowId : null;
+      const requestId =
+        state.requestId && graph.requests.some((request) => request.id === state.requestId)
+          ? state.requestId
+          : null;
+      const flow = activeTrace(index, flowId, requestId);
+      const flowStep =
+        state.flowStep !== null && flow?.steps[state.flowStep] ? state.flowStep : null;
       return {
         index,
         digest,
         buildInfo,
         loadError: null,
         scope,
-        selection,
+        selection: selection?.type === "request" && selection.id !== requestId ? null : selection,
         flowId,
-        flowStep: flowId ? state.flowStep : null,
+        requestId,
+        flowStep,
+        playing: flowStep !== null && state.playing,
       };
     }),
   setBuildInfo: (buildInfo) => set({ buildInfo }),
@@ -124,12 +155,13 @@ export const useStore = create<State>((set, get) => ({
   setEye: (eye) => {
     set({ eye, left: "eye", playing: false, announcement: `${eye} eye` });
   },
-  setScope: (scope) => set({ scope }),
+  setScope: (scope) => set({ scope, hovered: null }),
   open: (id) => {
     const { index } = get();
     const part = index?.parts.get(id);
     if (!part) return;
     set({
+      hovered: null,
       scope: part.hasInside ? id : part.parent,
       selection: { type: "part", id },
       announcement: part.hasInside ? `Opened ${part.name}` : `Selected ${part.name}`,
@@ -140,6 +172,7 @@ export const useStore = create<State>((set, get) => ({
     const part = index?.parts.get(id);
     if (!part) return;
     set({
+      hovered: null,
       scope: part.parent,
       selection: { type: "part", id },
       announcement: `Selected ${part.name}`,
@@ -148,41 +181,95 @@ export const useStore = create<State>((set, get) => ({
   goUp: () => {
     const { scope, index } = get();
     if (!scope) {
-      set({ selection: null });
+      get().select(null);
       return;
     }
     const parent = index?.parts.get(scope)?.parent ?? null;
     set({
+      hovered: null,
       scope: parent,
       selection: { type: "part", id: scope },
       announcement: `Back to ${nameOf(index, parent)}`,
     });
   },
-  select: (selection) => set({ selection }),
+  select: (selection) =>
+    set((state) =>
+      selection === null && state.requestId
+        ? { selection, requestId: null, flowStep: null, playing: false }
+        : { selection },
+    ),
   setSonar: (query, matches, ping) =>
     set((state) => ({ query, matches, pingToken: ping ? state.pingToken + 1 : state.pingToken })),
   setFlow: (flowId) =>
     set((state) => {
       if (!flowId) return { flowId: null, flowStep: null, playing: false };
-      return { flowId, flowStep: null, playing: false, scope: state.scope, selection: null };
+      return {
+        flowId,
+        requestId: null,
+        tracerMode: "flows",
+        flowStep: null,
+        playing: false,
+        scope: state.scope,
+        selection: null,
+      };
     }),
+  setTracerMode: (tracerMode) => {
+    if (get().tracerMode === tracerMode) return;
+    set({
+      tracerMode,
+      // Flows are chosen from the panel, so asking for them has to reveal it.
+      railOpen: tracerMode === "flows" || get().railOpen,
+      flowId: null,
+      requestId: null,
+      flowStep: null,
+      playing: false,
+      selection: null,
+    });
+  },
+  setRequest: (requestId) => {
+    const { index, traceRun } = get();
+    const request = index?.graph.requests.find((item) => item.id === requestId);
+    if (!index || !request) return;
+    const flow = activeTrace(index, null, requestId);
+    set({
+      eye: "tracer",
+      left: "eye",
+      tracerMode: "requests",
+      requestView: "connections",
+      requestId,
+      flowId: null,
+      flowStep: flow ? 0 : null,
+      playing: false,
+      traceRun: traceRun + 1,
+      scope: requestScope(index, request),
+      selection: { type: "request", id: requestId },
+      announcement: `${request.method} ${request.path}. ${request.resolution.replace("-", " ")}${request.reason ? `. ${request.reason}` : ""}`,
+    });
+  },
   goToStep: (step) => {
-    const { index, flowId } = get();
-    const flow = index?.graph.flows.find((f) => f.id === flowId);
+    const { index, flowId, requestId, traceRun } = get();
+    const flow = index ? activeTrace(index, flowId, requestId) : null;
     const hop = flow?.steps[step];
     if (!index || !flow || !hop) return;
     const view = hopView(index, hop);
     set({
       flowStep: step,
+      traceRun: traceRun + 1,
       scope: view.scope,
       // The inspector follows the hop, so the connection's evidence is always in view.
-      selection: hop.connection
-        ? { type: "edge", key: hop.connection, connections: [hop.connection] }
-        : null,
+      selection: requestId
+        ? { type: "request", id: requestId }
+        : hop.connection
+          ? { type: "edge", key: hop.connection, connections: [hop.connection] }
+          : null,
       announcement: `Step ${step + 1} of ${flow.steps.length}: ${hop.caption}${hop.gap ? `. Gap: ${hop.gap}` : ""}`,
     });
   },
-  setPlaying: (playing) => set({ playing }),
+  setPlaying: (playing) => {
+    const { index, flowId, requestId } = get();
+    set({ playing: playing && Boolean(index && activeTrace(index, flowId, requestId)) });
+  },
+  setRequestView: (requestView) => set({ requestView }),
   toggleTheme: () => {
     const theme: Theme = get().theme === "dark" ? "light" : "dark";
     try {
@@ -193,6 +280,9 @@ export const useStore = create<State>((set, get) => ({
     set({ theme });
   },
   setLeft: (left) => set({ left }),
+  toggleRail: () => set((state) => ({ railOpen: !state.railOpen })),
+  setHovered: (hovered) => set({ hovered }),
+  setHoveredRepo: (hoveredRepo) => set({ hoveredRepo }),
   setActiveTrail: (activeTrail) => set({ activeTrail }),
   announce: (announcement) => set({ announcement }),
 }));

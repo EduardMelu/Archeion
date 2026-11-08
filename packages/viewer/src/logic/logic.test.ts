@@ -99,7 +99,7 @@ describe("Sonar", () => {
 });
 
 describe("emphasis", () => {
-  it("is quiet at rest in Atlas", () => {
+  it("keeps Atlas undimmed while revealing changes inside collapsed parts", () => {
     const visuals = partVisuals(index, {
       eye: "atlas",
       scope: null,
@@ -108,7 +108,91 @@ describe("emphasis", () => {
       flowStep: null,
       flow: null,
     });
-    expect([...visuals.values()].every((v) => v.tone === "quiet" && v.badge === null)).toBe(true);
+    expect([...visuals.values()].every((v) => v.tone === "quiet")).toBe(true);
+    expect(visuals.get("api")?.badge).toBe("2 changed");
+    expect(visuals.get("worker")?.badge).toBe("1 changed");
+    expect(visuals.get("store-client")).toMatchObject({ blip: "hollow", tag: "local" });
+    expect(visuals.get("deep")).toMatchObject({ blip: "solid", tag: "changed" });
+    expect(visuals.get("db")).toMatchObject({ badge: null, blip: "none", tag: null });
+  });
+
+  it("hovering lights a part and its neighbours, and dims the rest", () => {
+    const edge = scopeGraph(index, null).edges[0];
+    if (!edge) throw new Error("The test graph has no root connection.");
+    const visuals = partVisuals(index, {
+      eye: "atlas",
+      scope: null,
+      selected: null,
+      matches: [],
+      flowStep: null,
+      flow: null,
+      hovered: edge.from,
+    });
+    expect(visuals.get(edge.from)?.tone).toBe("focus");
+    expect(visuals.get(edge.to)?.tone).toBe("context");
+    const unrelated = (index.children.get(null) ?? []).find(
+      (part) =>
+        part.id !== edge.from &&
+        !scopeGraph(index, null).edges.some(
+          (other) =>
+            (other.from === edge.from && other.to === part.id) ||
+            (other.to === edge.from && other.from === part.id),
+        ),
+    );
+    if (unrelated) expect(visuals.get(unrelated.id)?.tone).toBe("dim");
+  });
+
+  it("Radar states how much a part grew, and calm Atlas does not", () => {
+    const graph = testGraph();
+    graph.comparison.files = [
+      {
+        repo: "r",
+        path: "src/new/Converter.cs",
+        previousPath: null,
+        status: "added",
+        stage: "committed",
+        parts: ["deep"],
+      },
+    ];
+    const grown = indexGraph(graph);
+    const base = { scope: null, selected: null, matches: [], flowStep: null, flow: null };
+    expect(partVisuals(grown, { ...base, eye: "radar" }).get("deep")?.badge).toBe("+1 file");
+    expect(partVisuals(grown, { ...base, eye: "atlas" }).get("deep")?.badge).toBeNull();
+  });
+
+  it("asking about a repository lights only its parts", () => {
+    const part = index.graph.parts.find((item) => item.repos.length > 0);
+    const repo = part?.repos[0];
+    if (!part || !repo) throw new Error("The test graph has no repository part.");
+    const visuals = partVisuals(index, {
+      eye: "atlas",
+      scope: null,
+      selected: null,
+      matches: [],
+      flowStep: null,
+      flow: null,
+      hoveredRepo: repo,
+    });
+    for (const item of index.graph.parts) {
+      expect(visuals.get(item.id)?.tone).toBe(item.repos.includes(repo) ? "focus" : "dim");
+    }
+  });
+
+  it("a hovered part inside a collapsed parent lights that parent on the map", () => {
+    const nested = index.graph.parts.find((part) => part.parent !== null);
+    if (!nested?.parent) throw new Error("The test graph has no nested part.");
+    const visuals = partVisuals(index, {
+      eye: "atlas",
+      scope: null,
+      selected: null,
+      matches: [],
+      flowStep: null,
+      flow: null,
+      hovered: nested.id,
+    });
+    const shown = visibleIn(index, null, nested.id);
+    if (!shown) throw new Error("The nested part has no visible parent.");
+    expect(visuals.get(shown)?.tone).toBe("focus");
   });
 
   it("focuses only the selected part in Atlas", () => {
@@ -133,9 +217,9 @@ describe("emphasis", () => {
       flowStep: null,
       flow: null,
     });
-    expect(visuals.get("api")?.badge).toBe("2 changed inside");
+    expect(visuals.get("api")?.badge).toBe("2 changed");
     expect(visuals.get("api")?.tone).toBe("focus");
-    expect(visuals.get("worker")?.badge).toBe("1 changed inside");
+    expect(visuals.get("worker")?.badge).toBe("1 changed");
     expect(visuals.get("web")?.tone).toBe("context");
     expect(visuals.get("db")?.tone).toBe("context");
   });
@@ -154,7 +238,7 @@ describe("emphasis", () => {
       blip: "hollow",
       tag: "local",
     });
-    expect(visuals.get("handler")?.badge).toBe("1 changed inside");
+    expect(visuals.get("handler")?.badge).toBe("1 changed");
   });
 
   it("marks an agent trailer distinctly without claiming authorship", () => {
@@ -178,7 +262,7 @@ describe("emphasis", () => {
       flowStep: null,
       flow: null,
     });
-    expect(visuals.get("worker")?.badge).toBe("1 match inside");
+    expect(visuals.get("worker")?.badge).toBe("1 match");
     expect(visuals.get("web")?.tone).toBe("dim");
   });
 
@@ -194,6 +278,22 @@ describe("emphasis", () => {
     expect(visuals.get("web")?.tone).toBe("quiet");
   });
 
+  it("reveals connected reusable providers in Sonar without a keyword query", () => {
+    const graph = testGraph();
+    graph.connections.push(link("page-a", "deep", { verb: "uses" }));
+    const visuals = partVisuals(indexGraph(graph), {
+      eye: "sonar",
+      scope: null,
+      selected: "page-a",
+      matches: [],
+      flow: null,
+      flowStep: null,
+    });
+    expect(visuals.get("deep")?.tone).toBe("focus");
+    expect(visuals.get("api")?.badge).toBe("1 reusable");
+    expect(visuals.get("worker")?.tone).toBe("dim");
+  });
+
   it("keeps Tracer's path lit and dims the rest", () => {
     const flow = index.graph.flows[0] ?? null;
     const visuals = partVisuals(index, {
@@ -207,6 +307,37 @@ describe("emphasis", () => {
     expect(visuals.get("handler")?.tone).toBe("focus");
     expect(visuals.get("store-client")?.tone).toBe("focus");
     expect(visuals.get("db")?.tone).toBe("dim");
+  });
+
+  it("shows every ambiguous request candidate without choosing a destination", () => {
+    const visuals = partVisuals(index, {
+      eye: "tracer",
+      scope: null,
+      selected: null,
+      matches: [],
+      flow: null,
+      flowStep: null,
+      request: {
+        id: "ambiguous-request",
+        from: "page-a",
+        method: "GET",
+        path: "/api/items",
+        target: "api",
+        resolution: "ambiguous",
+        reason: "Two declared modules match this route.",
+        caller: { kind: "code", repo: "r", file: "page.ts", line: 1, detail: null },
+        routes: [
+          { part: "handler", method: "GET", path: "/items", evidence: [] },
+          { part: "store-client", method: "GET", path: "/items", evidence: [] },
+        ],
+        connection: null,
+      },
+    });
+    expect(visuals.get("handler")?.tone).toBe("focus");
+    expect(visuals.get("store-client")?.tone).toBe("focus");
+    expect(visuals.get("web")?.tone).toBe("focus");
+    expect(visuals.get("api")?.tone).toBe("focus");
+    expect(visuals.get("worker")?.tone).toBe("dim");
   });
 });
 
@@ -394,7 +525,7 @@ describe("routes", () => {
 
 describe("labels", () => {
   it("keeps Latin text and replaces what the bundled font cannot draw", () => {
-    expect(safeLabel("Orders API — v2")).toBe("Orders API — v2");
+    expect(safeLabel("Test backend — v2")).toBe("Test backend — v2");
     expect(safeLabel("注文 API")).toBe("?? API");
   });
 
@@ -437,14 +568,14 @@ describe("cutaway frames", () => {
 describe("status sentence", () => {
   it("answers what this is, what changed, and what is unknown", () => {
     expect(statusSentence(index)).toBe(
-      "10 parts in 1 repo · since main: 3 parts changed, 1 with an agent trailer · 1 unknown link",
+      "10 parts · 1 repo · 3 changed since main · 1 agent trailer · 1 unknown",
     );
   });
 
   it("counts repositories even when no comparison rows exist", () => {
     const graph = testGraph();
     graph.comparison.repos = [];
-    expect(statusSentence(indexGraph(graph))).toMatch(/^10 parts in 1 repo/);
+    expect(statusSentence(indexGraph(graph))).toMatch(/^10 parts · 1 repo/);
   });
 
   it("says when no comparison exists instead of implying nothing changed", () => {

@@ -56,6 +56,12 @@ meaningful regression test for changed logic. Update
 and [the knowledge format](docs/KNOWLEDGE-FORMAT.md) when authoring behavior changes.
 Use the [agent onboarding guide](docs/AGENT-ONBOARDING.md) to map another project.
 
+For changes to responsibilities, dependencies, APIs, resource connections, or
+flows, include affected `.archeion/` knowledge edits with the code. This applies
+to human and agent contributions. Leave unrelated notes alone, avoid duplicating
+supported extracted facts, and explain disagreements between intent and code for
+review. Optional model assistance should inspect only the relevant context.
+
 Review the diff for secrets, personal paths, generated output, and unrelated work
 before submitting. Keep architecture refactors and dependency migrations separate
 from a focused fix unless they are necessary to the agreed change.

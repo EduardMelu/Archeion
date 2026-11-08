@@ -11,9 +11,9 @@ const VERTEX_PART = /* glsl */ `
 
 const FRAGMENT_PART = /* glsl */ `
   uniform vec2 uSize;
-  uniform vec3 uFill, uLine, uLineMain, uAccent, uMarkColor, uBlipColor, uIdentity;
+  uniform vec3 uFill, uLine, uLineMain, uAccent, uMarkColor, uBlipColor;
   uniform float uAlpha, uLayer, uFillAlpha, uFocus, uContext, uGlow, uSelected;
-  uniform float uDashed, uChamfer, uNotch, uMark, uBlip, uPing, uShadow, uStyle, uSweep, uMeta;
+  uniform float uDashed, uNotch, uMark, uBlip, uPing, uShadow, uStyle, uBeacon;
   varying vec2 vP;
 
   float sdBox(vec2 p, vec2 b) {
@@ -35,18 +35,13 @@ const FRAGMENT_PART = /* glsl */ `
 
   void main() {
     vec2 b = uSize * 0.5;
-    float d = sdChamfer(vP, b, uChamfer > 0.5 ? 12.0 : 4.0);
+    float d = sdChamfer(vP, b, 4.0);
     float px = fwidth(d);
 
     // One soft-offset shadow lifts parts off the ground: flat 2.5D, with no perspective.
     float fallOff = sdBox(vP - vec2(0.0, -5.0), b);
     vec4 color = vec4(0.0, 0.0, 0.0, (1.0 - smoothstep(-6.0, 16.0, fallOff)) * uShadow);
     over(color, uFill, (1.0 - smoothstep(-px, 0.0, d)) * uFillAlpha);
-
-    // The repository label belongs to the architecture, with a fine divider beneath it.
-    float divider = (1.0 - smoothstep(px * 0.5, px * 1.5, abs(vP.y - (b.y - 24.0))))
-      * step(abs(vP.x), b.x - 14.0) * step(25.0, b.y);
-    over(color, uIdentity, divider * 0.25 * uMeta);
 
     // A hairline that keeps its screen width at any zoom.
     float stroke = 1.0 - smoothstep(0.0, px, abs(d) - px * (0.5 + 0.15 * uFocus));
@@ -58,31 +53,26 @@ const FRAGMENT_PART = /* glsl */ `
     over(color, line, stroke);
 
     // Each eye reads the same geometry through its own instrument treatment.
-    float inset = abs(sdChamfer(vP, b - 4.0, 4.0));
-    if (uStyle > 1.5 && uStyle < 2.5) {
-      float contour = (1.0 - smoothstep(px * 0.4, px * 1.4, inset)) * uFocus;
-      over(color, uAccent, contour * 0.5);
-      if (uSweep > 0.0) {
-        float scan = 1.0 - smoothstep(0.0, 9.0, abs(vP.y - mix(b.y, -b.y, uSweep)));
-        over(color, uAccent, scan * (1.0 - smoothstep(-px, 0.0, d)) * 0.16);
-      }
-    }
     if (uStyle > 2.5) {
-      vec2 beacon = vP - vec2(b.x - 16.0, b.y - 13.0);
+      vec2 beacon = vP - vec2(b.x - 34.0, b.y - 19.0);
       float ring = 1.0 - smoothstep(px * 0.5, px * 1.5, abs(length(beacon) - 4.0));
-      over(color, uAccent * uGlow, ring * max(0.35, uFocus) * uMeta);
+      over(color, uAccent * uGlow, ring * uFocus * uBeacon);
     }
 
-    // "Has an inside": a small corner mark, which is also the zoom affordance.
-    float corner = (vP.x - vP.y) - (b.x + b.y - 13.0);
-    float notch = (1.0 - smoothstep(-px, 0.0, d + 1.0)) * smoothstep(0.0, px, corner);
-    over(color, mix(uLineMain, uAccent, uFocus), notch * uNotch);
+    // "Has an inside": a chevron, since a plus would read as "added" beside Radar's diff counts.
+    if (uNotch > 0.5) {
+      vec2 q = vP - vec2(b.x - 14.0, -b.y + 14.0);
+      float rise = abs(q.y);
+      float chevron = max(rise - 5.0, abs(q.x + rise * 0.8 - 2.0) - 0.9);
+      over(color, uLineMain, 1.0 - smoothstep(-px * 0.5, px * 0.5, chevron));
+    }
 
-    // Selection: corner brackets, outside the box.
-    float dOut = sdBox(vP, b + 7.0);
-    float ring = 1.0 - smoothstep(0.0, px, abs(dOut) - px * 0.75);
-    float corners = step(b.x - 8.0, abs(vP.x)) * step(b.y - 8.0, abs(vP.y));
-    over(color, uAccent * uGlow, ring * corners * max(uSelected, 0.24));
+    // Target lock: brackets close in on a hovered or selected part, and nothing else carries them.
+    float reach = 7.0 + (1.0 - uSelected) * 12.0;
+    float dOut = sdBox(vP, b + reach);
+    float ring = 1.0 - smoothstep(0.0, px, abs(dOut) - px * 0.9);
+    float corners = step(b.x + reach - 15.0, abs(vP.x)) * step(b.y + reach - 15.0, abs(vP.y));
+    over(color, uAccent * uGlow, ring * corners * uSelected);
 
     // Triage: a diamond for a warning and a square for an error, never colour alone.
     if (uMark > 0.5) {
@@ -127,7 +117,6 @@ export function partMaterial(layer: { value: number }): ShaderMaterial {
       uAccent: { value: new Color() },
       uMarkColor: { value: new Color() },
       uBlipColor: { value: new Color() },
-      uIdentity: { value: new Color() },
       uAlpha: { value: 1 },
       uLayer: layer,
       uFillAlpha: { value: 1 },
@@ -136,15 +125,13 @@ export function partMaterial(layer: { value: number }): ShaderMaterial {
       uGlow: { value: 1 },
       uSelected: { value: 0 },
       uDashed: { value: 0 },
-      uChamfer: { value: 0 },
       uNotch: { value: 0 },
       uMark: { value: 0 },
       uBlip: { value: 0 },
       uPing: { value: 0 },
       uShadow: { value: 0 },
       uStyle: { value: 0 },
-      uSweep: { value: 0 },
-      uMeta: { value: 0 },
+      uBeacon: { value: 0 },
     },
   });
 }
@@ -259,10 +246,9 @@ export function applyPartTheme(
   fill: string = theme.panel,
 ) {
   setColor(material, "uFill", fill);
-  setColor(material, "uLine", theme.line);
-  setColor(material, "uLineMain", theme.lineMain);
+  setColor(material, "uLine", theme.lineMain);
+  setColor(material, "uLineMain", theme.lineStrong);
   setColor(material, "uAccent", theme.accent);
-  setColor(material, "uIdentity", theme.lineMain);
   (material.uniforms.uGlow as { value: number }).value = theme.glow;
   (material.uniforms.uStyle as { value: number }).value = theme.style;
 }

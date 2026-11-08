@@ -7,7 +7,7 @@ import { type Graph, graphSchema } from "@archeion/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { artifactsDir, runBuild, writeArtifacts, writeFailure } from "../src/pipeline";
 
-const fixture = new URL("../../../fixtures/platform/", import.meta.url);
+const fixture = new URL("../../../test/fixtures/platform/", import.meta.url);
 const scratch = mkdtempSync(path.join(tmpdir(), "archeion-platform-"));
 const workspace = path.join(scratch, "platform");
 let graph: Graph;
@@ -43,14 +43,14 @@ describe("A1: a platform spanning three repositories", () => {
       ]),
     );
     expect(graph.repos.map((r) => r.id)).toEqual(
-      expect.arrayContaining(["shop-web", "orders-api", "fulfilment-worker"]),
+      expect.arrayContaining(["shop-web", "backend", "fulfilment-worker"]),
     );
   });
 
   it("lets one logical system contain parts from several repositories", () => {
     expect(part("invoice-pdf").parent).toBe("customer-comms");
     expect(part("notifications").parent).toBe("customer-comms");
-    expect(part("invoice-pdf").repos).toEqual(["orders-api"]);
+    expect(part("invoice-pdf").repos).toEqual(["backend"]);
     expect(part("notifications").repos).toEqual(["fulfilment-worker"]);
     expect(part("customer-comms").hasInside).toBe(true);
   });
@@ -62,13 +62,13 @@ describe("A2: shared resource identity", () => {
     const consume = connection("order-intake", "consumes", "order-bus");
     expect(publish?.provenance).toBe("both");
     expect(consume?.provenance).toBe("both");
-    expect(publish?.evidence.some((e) => e.repo === "orders-api" && e.kind === "code")).toBe(true);
+    expect(publish?.evidence.some((e) => e.repo === "backend" && e.kind === "code")).toBe(true);
     expect(consume?.evidence.some((e) => e.repo === "fulfilment-worker" && e.kind === "code")).toBe(
       true,
     );
     expect(consume?.crossRepo).toBe(true);
     const repos = part("order-bus").evidence.map((e) => e.repo);
-    expect(repos).toEqual(expect.arrayContaining(["orders-api", "fulfilment-worker"]));
+    expect(repos).toEqual(expect.arrayContaining(["backend", "fulfilment-worker"]));
     expect(part("order-bus").provenance).toBe("both");
   });
 
@@ -141,7 +141,7 @@ describe("E1: incomplete evidence", () => {
     expect(order?.resolution).toBe("resolved");
     const files = order?.evidence.map((e) => e.file) ?? [];
     expect(files).toEqual(
-      expect.arrayContaining(["src/checkout/CheckoutPage.tsx", "src/Orders.Api/Program.cs"]),
+      expect.arrayContaining(["src/checkout/CheckoutPage.tsx", "src/Fixture.Backend/Program.cs"]),
     );
   });
 
@@ -155,9 +155,9 @@ describe("E1: incomplete evidence", () => {
     expect(row("fulfilment-worker", "csharp")?.unsupported.map((u) => u.construct)).toEqual(
       expect.arrayContaining(["PostAsJsonAsync", "CreateReceiver"]),
     );
-    expect(row("orders-api", "csharp")?.unsupported.map((u) => u.construct)).toContain("MapGroup");
-    expect(row("orders-api", "arm")?.unsupported[0]?.message).toContain("template expression");
-    expect(row("orders-api", "configuration")?.unsupported[0]?.construct).toBe("PaymentsApiKey");
+    expect(row("backend", "csharp")?.unsupported.map((u) => u.construct)).toContain("MapGroup");
+    expect(row("backend", "arm")?.unsupported[0]?.message).toContain("template expression");
+    expect(row("backend", "configuration")?.unsupported[0]?.construct).toBe("PaymentsApiKey");
   });
 
   it("never writes configuration secrets into the graph", () => {

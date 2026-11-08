@@ -4,8 +4,9 @@ import { useMemo } from "react";
 import { type PartVisual, partVisuals } from "../logic/emphasis";
 import type { GraphIndex } from "../logic/graphIndex";
 import { pathTo } from "../logic/graphIndex";
+import { activeTrace } from "../logic/requests";
 import { useStore } from "../store";
-import { Minus, Plus } from "./icons";
+import { KindIcon, Minus, Plus } from "./icons";
 import { Frame } from "./shared";
 import s from "./ui.module.css";
 
@@ -17,7 +18,7 @@ function Branch(props: {
   visuals: Map<string, PartVisual>;
 }) {
   const { index, parent, open, selected, visuals } = props;
-  const { open: openPart } = useStore.getState();
+  const { open: openPart, setHovered } = useStore.getState();
   const parts = index.children.get(parent) ?? [];
   return (
     <ul>
@@ -37,19 +38,12 @@ function Branch(props: {
               aria-current={selected === part.id ? "true" : undefined}
               aria-expanded={part.hasInside ? open.has(part.id) : undefined}
               onClick={() => openPart(part.id)}
-              title={part.does}
+              onPointerEnter={() => setHovered(part.id)}
+              onPointerLeave={() => setHovered(null)}
             >
               <span className={s.partIdentity}>
+                <KindIcon kind={part.kind} />
                 <span>{part.name}</span>
-                {!parent ? (
-                  <small>
-                    {resource
-                      ? "External resource"
-                      : part.repos
-                          .map((id) => index.graph.repos.find((repo) => repo.id === id)?.name ?? id)
-                          .join(" · ")}
-                  </small>
-                ) : null}
               </span>
               {note ? (
                 <span className={`${s.mono} ${s.dim}`}>{note}</span>
@@ -74,19 +68,21 @@ export function Outline({ grow }: { grow: boolean }) {
   const eye = useStore((state) => state.eye);
   const matches = useStore((state) => state.matches);
   const flowId = useStore((state) => state.flowId);
+  const requestId = useStore((state) => state.requestId);
   const flowStep = useStore((state) => state.flowStep);
   const selected = selection?.type === "part" ? selection.id : null;
 
   const visuals = useMemo(() => {
     if (!index) return new Map<string, PartVisual>();
-    const flow = index.graph.flows.find((f) => f.id === flowId) ?? null;
-    return partVisuals(index, { eye, scope, selected, matches, flow, flowStep });
-  }, [index, eye, scope, selected, matches, flowId, flowStep]);
+    const flow = activeTrace(index, flowId, requestId);
+    const request = index.graph.requests.find((item) => item.id === requestId) ?? null;
+    return partVisuals(index, { eye, scope, selected, matches, flow, flowStep, request });
+  }, [index, eye, scope, selected, matches, flowId, requestId, flowStep]);
 
   const open = useMemo(() => new Set(index && scope ? pathTo(index, scope) : []), [index, scope]);
   if (!index) return null;
   return (
-    <Frame title="Parts" grow={grow} secondary={!grow} label="Parts in this architecture">
+    <Frame title="Parts" grow={grow} secondary={!grow} label="Parts in this architecture" hideTitle>
       <nav className={s.tree} aria-label="Parts">
         <Branch index={index} parent={null} open={open} selected={selected} visuals={visuals} />
       </nav>

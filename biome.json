@@ -5,7 +5,7 @@
       "**",
       "!**/dist",
       "!**/node_modules",
-      "!fixtures",
+      "!test/fixtures",
       "!docs",
       "!knowledge",
       "!reports",

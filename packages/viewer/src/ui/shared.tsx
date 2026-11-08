@@ -8,13 +8,15 @@ export function Frame(props: {
   secondary?: boolean;
   children: ReactNode;
   label?: string;
+  /** The active eye or the content already names this frame, so sight does not need the title. */
+  hideTitle?: boolean;
 }) {
   return (
     <section
       className={`${s.frame} ${props.grow ? s.frameGrow : ""} ${props.secondary ? s.frameSecondary : ""}`}
       aria-label={props.label ?? props.title}
     >
-      <h2 className={s.frameTitle}>{props.title}</h2>
+      <h2 className={props.hideTitle ? "visually-hidden" : s.frameTitle}>{props.title}</h2>
       <div className={s.frameBody}>{props.children}</div>
     </section>
   );

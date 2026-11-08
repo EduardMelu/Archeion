@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const FIXTURE = new URL("../fixtures/platform/", import.meta.url);
+const FIXTURE = new URL("../test/fixtures/platform/", import.meta.url);
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", args, {
@@ -30,7 +30,7 @@ function commit(dir: string, message: string, trailer?: string) {
 
 /**
  * shop-web: on a feature branch, a committed styling-library swap with an agent trailer, plus local edits.
- * orders-api: on a feature branch, a committed new module, a removed module, and an untracked file.
+ * backend: on a feature branch, a committed new module, a removed module, and an untracked file.
  * fulfilment-worker: directly on its default branch with one local edit.
  */
 export function createPlatform(root: string): string {
@@ -38,7 +38,7 @@ export function createPlatform(root: string): string {
   cpSync(FIXTURE, root, { recursive: true });
 
   const shop = path.join(root, "shop-web");
-  const orders = path.join(root, "orders-api");
+  const orders = path.join(root, "backend");
   const worker = path.join(root, "fulfilment-worker");
   for (const dir of [shop, orders, worker]) initRepo(dir);
 
@@ -59,16 +59,16 @@ export function createPlatform(root: string): string {
     readFileSync(partFile, "utf8")
       .replace(
         "links:",
-        '  refunds:\n    kind: module\n    does: Returns money to customers when an order is cancelled\n    code: ["src/Orders.Api/Refunds/**"]\nlinks:\n  - refunds uses payments-client',
+        '  refunds:\n    kind: module\n    does: Returns money to customers when an order is cancelled\n    code: ["src/Fixture.Backend/Refunds/**"]\nlinks:\n  - refunds uses payments-client',
       )
-      .replace(/ {2}legacy-export:\n[\s\S]*?code: \["src\/Orders.Api\/Export\/\*\*"\]\n/, "")
+      .replace(/ {2}legacy-export:\n[\s\S]*?code: \["src\/Fixture.Backend\/Export\/\*\*"\]\n/, "")
       .replace(/ {2}- legacy-export reads orders-db\n/, ""),
   );
-  rmSync(path.join(orders, "src/Orders.Api/Export"), { recursive: true });
-  mkdirSync(path.join(orders, "src/Orders.Api/Refunds"), { recursive: true });
+  rmSync(path.join(orders, "src/Fixture.Backend/Export"), { recursive: true });
+  mkdirSync(path.join(orders, "src/Fixture.Backend/Refunds"), { recursive: true });
   writeFileSync(
-    path.join(orders, "src/Orders.Api/Refunds/RefundsClient.cs"),
-    "namespace Orders.Api.Refunds;\n\npublic class RefundsClient { }\n",
+    path.join(orders, "src/Fixture.Backend/Refunds/RefundsClient.cs"),
+    "namespace Fixture.Backend.Refunds;\n\npublic class RefundsClient { }\n",
   );
   commit(orders, "Add refunds");
   writeFileSync(path.join(orders, "tools-note.md"), "An untracked note outside any part.\n");

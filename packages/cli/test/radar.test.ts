@@ -8,7 +8,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { collectGitFacts } from "../src/git";
 import { runBuild } from "../src/pipeline";
 
-const fixture = new URL("../../../fixtures/platform/shop-web/", import.meta.url);
+const fixture = new URL("../../../test/fixtures/platform/shop-web/", import.meta.url);
 const scratch = mkdtempSync(path.join(tmpdir(), "archeion-radar-"));
 let repo: string;
 let counter = 0;
@@ -228,8 +228,10 @@ describe("R3 inputs and the motivating examples", () => {
 describe("a comparison across repositories", () => {
   it("does not flag a part just because another repository contributes to it", async () => {
     const platform = path.join(scratch, `platform-${counter++}`);
-    cpSync(new URL("../../../fixtures/platform/", import.meta.url), platform, { recursive: true });
-    for (const name of ["shop-web", "orders-api", "fulfilment-worker"]) {
+    cpSync(new URL("../../../test/fixtures/platform/", import.meta.url), platform, {
+      recursive: true,
+    });
+    for (const name of ["shop-web", "backend", "fulfilment-worker"]) {
       const dir = path.join(platform, name);
       execFileSync("git", ["init", "-q", "-b", "main", dir]);
       execFileSync("git", ["-C", dir, "config", "core.autocrlf", "false"]);

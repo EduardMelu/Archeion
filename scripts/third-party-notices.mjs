@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const licenses = fileURLToPath(new URL("../licenses/", import.meta.url));
 const seeds = [
-  "@fontsource/chakra-petch",
+  "@fontsource/antonio",
   "@fontsource/ibm-plex-mono",
   "@fontsource/ibm-plex-sans",
   "elkjs",

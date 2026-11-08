@@ -24,10 +24,10 @@ parts:
   map-logic:
     kind: module
     name: Map logic
-    does: Pure rules for scopes, emphasis, search, Tracer hops, trails, and layout continuity
+    does: Pure rules for scopes, request tracing, review findings, reuse, trails, and layout continuity
     code: ["packages/viewer/src/logic/**"]
     reuse:
-      - Search, emphasis, and containment rules. Reuse them rather than recomputing in a component.
+      - Search, evidence-backed insights, emphasis, and containment rules. Reuse them rather than recomputing in a component.
   layout-worker:
     kind: module
     name: Layout worker
@@ -43,7 +43,7 @@ parts:
   panels:
     kind: module
     name: Panels
-    does: The eyes' panels, inspector, outline, and status bar
+    does: Request and flow browsing, architecture review, reuse guidance, inspector, outline, and status
     code: ["packages/viewer/src/ui/**", "packages/viewer/src/App.tsx", "packages/viewer/src/*.css", "packages/viewer/src/main.tsx"]
   local-cache:
     kind: module

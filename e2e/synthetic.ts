@@ -104,6 +104,8 @@ export function syntheticGraph(): Graph {
     ],
     parts: parts.sort((a, b) => (a.id < b.id ? -1 : 1)),
     connections: connections.sort((a, b) => (a.id < b.id ? -1 : 1)),
+    requests: [],
+    endpoints: [],
     flows: [
       {
         id: "stress-flow",

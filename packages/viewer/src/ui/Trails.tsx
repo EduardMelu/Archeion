@@ -4,7 +4,7 @@ import { TRAIL_VERSION, type Trail, type TrailStep } from "@archeion/core/contra
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cacheAll, cacheDelete, cachePut } from "../data/idb";
 import { search } from "../logic/search";
-import { captureTargets, compareTrail } from "../logic/trails";
+import { captureRequestViewpoint, captureTargets, compareTrail } from "../logic/trails";
 import { useStore } from "../store";
 import { Frame, WarnMark } from "./shared";
 import s from "./ui.module.css";
@@ -27,6 +27,8 @@ function restore(step: TrailStep) {
   const { index, setEye, setScope, select, setFlow, goToStep, setSonar, setLeft } =
     useStore.getState();
   if (!index) return;
+  setFlow(null);
+  select(null);
   setEye(step.eye);
   setLeft("trails");
   setScope(step.scope && index.parts.has(step.scope) ? step.scope : null);
@@ -116,6 +118,8 @@ export function TrailPanel() {
   const index = useStore((state) => state.index);
   const digest = useStore((state) => state.digest);
   const active = useStore((state) => state.activeTrail);
+  const eye = useStore((state) => state.eye);
+  const requestId = useStore((state) => state.requestId);
   const { setActiveTrail, announce } = useStore.getState();
   const [drafts, setDrafts] = useState<Trail[]>([]);
   const [cacheFailed, setCacheFailed] = useState(false);
@@ -171,6 +175,10 @@ export function TrailPanel() {
     const flow = index.graph.flows.find((f) => f.id === state.flowId);
     const hop = state.flowStep !== null ? flow?.steps[state.flowStep] : undefined;
     const selected = state.selection?.type === "part" ? state.selection.id : null;
+    const request =
+      state.eye === "tracer"
+        ? index.graph.requests.find((item) => item.id === state.requestId)
+        : undefined;
     const step: TrailStep = {
       eye: state.eye,
       scope: state.scope,
@@ -185,6 +193,7 @@ export function TrailPanel() {
         state.scope,
         hop ? [hop.from, hop.to].filter((id) => index.parts.has(id)) : [],
       ),
+      ...(request ? captureRequestViewpoint(index, request, state.scope, note) : {}),
     };
     setNote("");
     announce("View added to the investigation");
@@ -339,6 +348,12 @@ export function TrailPanel() {
               Discard draft
             </button>
           </div>
+          {eye === "tracer" && requestId ? (
+            <p className={s.note}>
+              Request views save the map position and endpoint context. Request selection is not
+              restored.
+            </p>
+          ) : null}
           {cacheFailed ? (
             <p className={s.problem} style={{ marginTop: 8 }}>
               <WarnMark />

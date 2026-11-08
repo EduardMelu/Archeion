@@ -26,7 +26,7 @@ Building and exploring a map make no LLM calls and do not build the target proje
 | `packages/core/src/compare.ts` | Comparison of supplied snapshots and Git facts |
 | `packages/cli/src/` | Filesystem/Git I/O, commands, artifacts, loopback server |
 | `packages/viewer/src/` | React controls, layout worker, Three.js scene |
-| `fixtures/platform/` | Synthetic repositories and reviewed example knowledge |
+| `test/fixtures/platform/` | Isolated multi-repository extraction and acceptance inputs |
 | `.archeion/` | The tool's own reviewed architecture knowledge |
 | `e2e/` | Browser acceptance and measured performance checks |
 
