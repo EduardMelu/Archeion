@@ -24,6 +24,11 @@
 - Instrument details for a professional science-fiction feel: corner brackets framing the map,
   a short mode-colour segment opening each panel and section, one scan on load and on each mode
   change, and a zoom readout where 100% fits the view.
+- Opening a part draws it in during the camera's flight: the frame's outline traces out, lines
+  draw from their sources, and parts appear from the top down. A prepared flow's hop is a pulse
+  of light that crosses its line at a steady speed, charges it, and rings the part it reaches.
+- Fix: opening a part for the first time no longer blanks the whole map while its labels load.
+- Fix: an investigation view added just before a reload or close is no longer lost.
 - Halve the agent onboarding guide and cut the block for a consumer's `AGENTS.md`,
   which agents load every session, from about 490 tokens to about 130.
 - Replace the single-request overlay with a two-lane visual Tracer: selectable

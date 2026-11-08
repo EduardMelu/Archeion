@@ -204,8 +204,8 @@ rather than shrinking the map past reading size.
 
 One small corner everywhere: a 2px radius on controls and a 4px cut on parts. The sweep and
 the top of the tabs are the only curves. Depth is tonal, with a soft shadow only on
-floating panels and the hover card. Light is for the lock and the flow token only, with a
-slight bloom in the dark theme, and text never glows.
+floating panels and the hover card. Light is for the lock, the flow pulse, and a scope being
+drawn as it opens, with a slight bloom in the dark theme, and text never glows.
 
 ## Components
 
@@ -251,9 +251,21 @@ already names it hides its title and keeps its accessible name.
 ## Motion
 
 Quick and rare. Controls respond in about 120ms with a 1px press. The panel wipes open in
-140ms. Scope changes fly for 720ms; a flow hop travels for 1150ms and dwells for 850ms. Nothing
-moves at rest, and the canvas renders on demand. Reduced motion places the camera immediately,
-skips route travel, and keeps a longer dwell.
+140ms. Nothing moves at rest, and the canvas renders on demand.
+
+**Opening a part is a projection.** The camera leaves at once and settles onto the part over
+720ms. Inside that flight the frame grows out of the part, its outline traces out from the title
+corner, each line draws from its source led by a point of light, and parts appear from the top
+down, catching the light briefly as they form. The drawing finishes before the camera lands, so
+nothing waits for it.
+
+**A flow hop is a pulse.** A bright head crosses its line at a steady pace, taking 0.5 to 1.15s
+by distance, and charges the line behind it. The stretch ahead stays unlit even when the
+connection is selected. On arrival the receiving part rings once, the trail cools over 0.5s,
+and the hop dwells for 850ms.
+
+Reduced motion places the camera immediately, shows an opened scope whole, skips the travel,
+trail, and ring, and keeps a longer dwell.
 
 ## Do's and Don'ts
 

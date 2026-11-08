@@ -1,26 +1,29 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Color, type Group, HalfFloatType, type Mesh, type OrthographicCamera } from "three";
+import { Color, type Group, HalfFloatType, type OrthographicCamera } from "three";
 import { partVisuals, triage } from "../logic/emphasis";
 import { computeFrames, type Frame, fitZoom, type Rect, worldBox } from "../logic/frames";
 import { type GraphIndex, scopeGraph, visibleIn } from "../logic/graphIndex";
 import type { Point } from "../logic/layoutPolicy";
 import { activeTrace } from "../logic/requests";
-import { chamferRoute, pointAlong } from "../logic/route";
+import { chamferRoute, pointAlong, routeLength } from "../logic/route";
 import { dyedEdges, hopView } from "../logic/tracer";
 import { scopeKey, scopePath, useStore } from "../store";
 import { cameraControl } from "./control";
 import { toWorld } from "./Edges";
 import {
+  arrival,
   debugEnabled,
-  easeInOut,
+  easeFlight,
+  easeTravel,
   frameDelta,
   motion,
   QUALITY_LEVELS,
   tokenState,
   useQuality,
 } from "./motion";
+import { FONTS, Label } from "./Parts";
 import { type SceneModel, ScopeLayer } from "./ScopeLayer";
 import { sceneTheme } from "./theme";
 
@@ -30,9 +33,14 @@ const ROOT_MARGIN = 1.1;
 const SCOPE_MARGIN = 1.12;
 const MIN_READABLE_SCALE = 0.5;
 const FLIGHT_SECONDS = 0.72;
+// A pulse crosses the screen at a steady speed, within these bounds.
 const HOP_SECONDS = 1.15;
+const SHORTEST_HOP_SECONDS = 0.5;
+const PULSE_PIXELS_PER_SECOND = 520;
 const DWELL_SECONDS = 0.85;
 const REDUCED_DWELL_SECONDS = 2;
+// The light behind a token cools over this long once it lands.
+const COOL_SECONDS = 0.5;
 
 function useActiveFrames(index: GraphIndex | null, scope: string | null) {
   const layouts = useStore((s) => s.layouts);
@@ -219,7 +227,7 @@ function CameraRig() {
     const active = flight.current;
     if (active) {
       active.t = Math.min(1, active.t + frameDelta(delta) / FLIGHT_SECONDS);
-      const eased = easeInOut(active.t);
+      const eased = easeFlight(active.t);
       camera.position.x = active.fromX + (active.toX - active.fromX) * eased;
       camera.position.y = active.fromY + (active.toY - active.fromY) * eased;
       camera.zoom = active.fromZoom * (active.toZoom / active.fromZoom) ** eased;
@@ -271,13 +279,14 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
     eye,
   );
   const tokenMesh = useRef<Group>(null);
-  const tailMeshes = useRef<(Mesh | null)[]>([]);
   const run = useRef({
     step: null as number | null,
     flowId: null as string | null,
     traceRun: -1,
     phase: "idle" as "idle" | "wait" | "travel" | "dwell",
     t: 0,
+    cool: 0,
+    seconds: HOP_SECONDS,
   });
 
   const flow = useMemo(
@@ -285,6 +294,8 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
     [index, flowId, requestId],
   );
   const tokenColor = useMemo(() => new Color(theme.accent).multiplyScalar(theme.glow), [theme]);
+  // The head is the brightest point of the pulse; in the dark theme it blooms.
+  const headColor = useMemo(() => tokenColor.clone().multiplyScalar(1.7), [tokenColor]);
 
   const hop = useMemo(() => {
     if (!index || !flow || flowStep === null) return null;
@@ -296,8 +307,8 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
     if (!frame || !layout) return null;
     const { current } = dyedEdges(scopeGraph(index, view.scope).edges, flow, flowStep);
     const route = current ? layout.routes[current] : null;
-    if (!route) return { edge: null, route: null, frame };
-    return { edge: current, route: chamferRoute(toWorld(route), 18), frame };
+    if (!route) return { edge: null, route: null, frame, to: null };
+    return { edge: current, route: chamferRoute(toWorld(route), 18), frame, to: view.to };
   }, [index, flow, flowStep, frames, layouts]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are the wake-up triggers.
@@ -316,21 +327,38 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
       tokenState.edge = hop?.edge ?? null;
       tokenState.progress = 0;
       tokenState.visible = false;
+      tokenState.pulse = 0;
     }
     if (r.phase === "wait" && !cameraControl.moving()) {
       r.phase = "travel";
       r.t = 0;
       tokenState.edge = hop?.edge ?? null;
+      const pixels = hop?.route ? routeLength(hop.route) * hop.frame.scale * state.camera.zoom : 0;
+      r.seconds = Math.min(
+        HOP_SECONDS,
+        Math.max(SHORTEST_HOP_SECONDS, pixels / PULSE_PIXELS_PER_SECOND),
+      );
     }
     if (r.phase === "travel") {
-      r.t = motion.reduced || !hop?.route ? 1 : Math.min(1, r.t + frameDelta(delta) / HOP_SECONDS);
-      tokenState.progress = easeInOut(r.t);
+      r.t = motion.reduced || !hop?.route ? 1 : Math.min(1, r.t + frameDelta(delta) / r.seconds);
+      tokenState.progress = easeTravel(r.t);
       tokenState.visible = Boolean(hop?.route);
+      tokenState.pulse = hop?.route && !motion.reduced ? 1 : 0;
       if (r.t >= 1) {
         r.phase = "dwell";
         r.t = 0;
+        r.cool = 0;
+        // The receiving part rings once.
+        if (hop?.to) {
+          arrival.node = hop.to;
+          arrival.seq += 1;
+        }
       }
-    } else if (r.phase === "dwell" && store.playing) {
+    } else if (r.phase === "dwell") {
+      r.cool += frameDelta(delta);
+      tokenState.pulse = Math.max(0, Math.min(tokenState.pulse, 1 - r.cool / COOL_SECONDS));
+    }
+    if (r.phase === "dwell" && store.playing) {
       r.t += frameDelta(delta);
       const dwell = motion.reduced ? REDUCED_DWELL_SECONDS : DWELL_SECONDS;
       if (r.t >= dwell && flow && flowStep !== null) {
@@ -351,65 +379,37 @@ function FlowRunner({ frames }: { frames: Frame[] }) {
         mesh.scale.setScalar(1 / state.camera.zoom);
       }
     }
-    tailMeshes.current.forEach((tail, i) => {
-      if (!tail) return;
-      tail.visible =
-        Boolean(mesh?.visible) && !motion.reduced && tokenState.progress > 0.025 * (i + 1);
-      if (!hop?.route || !tail.visible) return;
-      const [x, y] = pointAlong(hop.route, Math.max(0, tokenState.progress - 0.025 * (i + 1)));
-      tail.position.set(hop.frame.ox + x * hop.frame.scale, hop.frame.oy + y * hop.frame.scale, 0);
-      tail.scale.setScalar(1 / state.camera.zoom);
-    });
-    if (r.phase === "wait" || r.phase === "travel" || (r.phase === "dwell" && store.playing))
+    if (
+      r.phase === "wait" ||
+      r.phase === "travel" ||
+      (r.phase === "dwell" && (store.playing || tokenState.pulse > 0))
+    )
       invalidate();
   });
 
   return (
-    <>
-      <group ref={tokenMesh} visible={false}>
-        <mesh renderOrder={9001} raycast={() => null}>
-          <circleGeometry args={[4.5, 24]} />
-          <meshBasicMaterial
-            color={tokenColor}
-            depthTest={false}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh renderOrder={9000} raycast={() => null}>
-          <ringGeometry args={[7, 11, 32]} />
-          <meshBasicMaterial
-            color={tokenColor}
-            transparent
-            opacity={0.34}
-            depthTest={false}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-      {[0, 1, 2].map((i) => (
-        <mesh
-          key={i}
-          ref={(mesh) => {
-            tailMeshes.current[i] = mesh;
-          }}
-          visible={false}
-          renderOrder={9000}
-          raycast={() => null}
-        >
-          <circleGeometry args={[3 - i * 0.65, 16]} />
-          <meshBasicMaterial
-            color={tokenColor}
-            transparent
-            opacity={0.55 - i * 0.15}
-            depthTest={false}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
-    </>
+    <group ref={tokenMesh} visible={false}>
+      <mesh renderOrder={9001} raycast={() => null}>
+        <circleGeometry args={[4.5, 24]} />
+        <meshBasicMaterial
+          color={headColor}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+      <mesh renderOrder={9000} raycast={() => null}>
+        <ringGeometry args={[7, 11, 32]} />
+        <meshBasicMaterial
+          color={tokenColor}
+          transparent
+          opacity={0.34}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -519,16 +519,18 @@ function Scene() {
       {frames.map((frame) => {
         const layout = layouts[scopeKey(frame.scope)];
         if (!layout) return null;
+        // Each level waits for its own labels' fonts, so opening a scope never hides the map.
         return (
-          <ScopeLayer
-            key={scopeKey(frame.scope)}
-            frame={frame}
-            layout={layout}
-            depth={depthOf(frame)}
-            active={frame.scope === scope}
-            exiting={false}
-            model={model}
-          />
+          <Suspense key={scopeKey(frame.scope)} fallback={null}>
+            <ScopeLayer
+              frame={frame}
+              layout={layout}
+              depth={depthOf(frame)}
+              active={frame.scope === scope}
+              exiting={false}
+              model={model}
+            />
+          </Suspense>
         );
       })}
       {exiting.map((frame, i) => {
@@ -547,6 +549,13 @@ function Scene() {
         );
       })}
       <GapMark frames={frames} />
+      {/* An opened scope can use fonts the platform map never drew, such as its title and stubs.
+          Loading every map font up front keeps the first opened scope from waiting mid-flight. */}
+      <Suspense fallback={null}>
+        {Object.values(FONTS).map((font) => (
+          <Label key={font} text=" " x={0} y={0} size={1} font={font} color="#000" order={0} />
+        ))}
+      </Suspense>
     </>
   );
 }

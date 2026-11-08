@@ -11,7 +11,7 @@ describe this checkout and measured machine, not every proposed capability.
 | --- | --- |
 | `npm.cmd run lint` | Passed, 96 files checked |
 | `npm.cmd run typecheck` | Passed across core, CLI, viewer, and browser tests |
-| `npm.cmd test` | Passed, 187 tests in 12 files |
+| `npm.cmd test` | Passed, 189 tests in 12 files |
 | `npm.cmd run build` | Passed; contracts unchanged by the visual-first pass |
 | `npm.cmd run e2e` | Passed, all 64 browser/CLI checks on the final build |
 | `npm.cmd run check:package` | Passed; packed CLI installed outside the checkout using a temporary offline npm cache |
@@ -128,6 +128,20 @@ still passed within the 1% pixel tolerance.
 No usability testing has been done. The audience described in `PRODUCT.md` is an
 assumption; [the study plan](../knowledge/usability-test-plan.md) has not been run.
 
+## Motion
+
+Opening a part and a prepared flow's hops were reviewed from screencast frames sampled at fixed
+times after each action, at 1280×800 on the measured GPU, in both themes. Opening a part used to
+blank the whole map for four frames (about 66 ms) on first use, while one label font loaded
+behind a single loading boundary. Each map level now waits for its own fonts, every map font
+loads with the map, and the opened level draws from the first frame after the click.
+
+The first full browser run after these changes failed the saved-investigation check. A replay of
+its steps showed the view written to IndexedDB was lost in four of four runs when the page
+reloaded at once: the write only committed after the busy page next handled its result.
+Read-write transactions now commit explicitly, the same replay kept the view in four of four
+runs, and the full browser suite passed afterwards.
+
 ## Visual review
 
 The visual Tracer was inspected at 1920×1080 and 390×844, using synthetic endpoint
@@ -179,10 +193,10 @@ Measured on Intel Core i7-13800H / Iris Xe graphics, Windows, Chromium 156,
 | --- | ---: | ---: |
 | Median frame | 16.7 ms | 17 ms |
 | 95th percentile frame | 16.7 ms | 20 ms |
-| 95th percentile input response | 26.2 ms | 100 ms |
+| 95th percentile input response | 26.3 ms | 100 ms |
 
-951 frame samples and 24 input samples were collected. Maximum frame time was
-83.4 ms, a single outlier in this run; the previous run's maximum was 16.8 ms. These measurements are not a performance guarantee for other hardware
+953 frame samples and 24 input samples were collected. Maximum frame time was
+16.8 ms. A previous run recorded a single 83.4 ms outlier, not reproduced here. These measurements are not a performance guarantee for other hardware
 or graph shapes. Full current measurement: [perf.json](perf.json).
 
 ## Limits

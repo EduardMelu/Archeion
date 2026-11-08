@@ -13,7 +13,7 @@ import { safeLabel } from "../logic/labels";
 import type { NodeBox } from "../logic/layoutPolicy";
 import { cameraControl } from "./control";
 import { applyPartTheme, partMaterial, setColor } from "./materials";
-import { approach, frameDelta, motion } from "./motion";
+import { approach, arrival, frameDelta, motion, revealOf } from "./motion";
 import type { SceneTheme } from "./theme";
 
 export const FONTS = { heading: antonio600, label: sans500, body: sans400, mono: mono400 };
@@ -132,6 +132,10 @@ export interface PartBoxProps {
   stub: boolean;
   theme: SceneTheme;
   layer: { value: number };
+  /** The scope's draw progress; with `row`, when this part appears as the scope opens. */
+  reveal: { value: number };
+  /** Vertical position in the scope, 0 at the top and 1 at the bottom. */
+  row: number;
   /** The scale of this scope's frame in world space, for the label floor. */
   frameScale: number;
   order: number;
@@ -141,7 +145,8 @@ export interface PartBoxProps {
 }
 
 export const PartBox = memo(function PartBox(props: PartBoxProps) {
-  const { box, theme, tone, layer, order, stub, selected, pingToken, frameScale } = props;
+  const { box, theme, tone, layer, reveal, row, order, stub, selected, pingToken, frameScale } =
+    props;
   const invalidate = useThree((state) => state.invalidate);
   const material = useMemo(() => partMaterial(layer), [layer]);
   useEffect(() => () => material.dispose(), [material]);
@@ -162,6 +167,8 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     detailAlpha: detailAlphaTarget,
     strength: -1,
   });
+  // Only arrivals after this part mounted ring it.
+  const seenArrival = useRef(arrival.seq);
 
   useLayoutEffect(() => {
     applyPartTheme(material, theme);
@@ -220,6 +227,13 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     }
 
     const c = current.current;
+    if (arrival.seq !== seenArrival.current) {
+      seenArrival.current = arrival.seq;
+      if (arrival.node === props.id && !stub && !motion.reduced) c.ping = 0.001;
+    }
+    const shown = revealOf(reveal.value, row);
+    // A part catches the light as it forms, then settles to neutral.
+    const forming = shown < 1 ? 2.4 * shown * (1 - shown) : 0;
     const alpha = TONE_ALPHA[tone] * (stub ? 0.8 : 1);
     const focus = tone === "focus" ? 1 : 0;
     const context = tone === "context" ? 1 : 0;
@@ -230,7 +244,7 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     c.selected = approach(c.selected, chosen, delta, 22);
     const nameAlpha = approach(c.nameAlpha, nameAlphaTarget, delta);
     const detailAlpha = approach(c.detailAlpha, detailAlphaTarget, delta);
-    const strength = labelStrength(layer.value, theme.ghost);
+    const strength = labelStrength(layer.value, theme.ghost) * shown;
     const textChanged =
       nameAlpha !== c.nameAlpha || detailAlpha !== c.detailAlpha || strength !== c.strength;
     c.nameAlpha = nameAlpha;
@@ -243,9 +257,10 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       c.selected !== chosen ||
       nameAlpha !== nameAlphaTarget ||
       detailAlpha !== detailAlphaTarget ||
-      c.ping > 0;
-    (u.uAlpha as { value: number }).value = c.alpha;
-    (u.uFocus as { value: number }).value = c.focus;
+      c.ping > 0 ||
+      shown < 1;
+    (u.uAlpha as { value: number }).value = c.alpha * shown;
+    (u.uFocus as { value: number }).value = Math.max(c.focus, forming);
     (u.uContext as { value: number }).value = c.context;
     (u.uSelected as { value: number }).value = c.selected;
     if (c.ping > 0) {
@@ -273,7 +288,9 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     if (!mesh) return;
     const c = current.current;
     mesh.fillOpacity =
-      (i === 1 ? c.detailAlpha : c.nameAlpha) * labelStrength(layer.value, theme.ghost);
+      (i === 1 ? c.detailAlpha : c.nameAlpha) *
+      labelStrength(layer.value, theme.ghost) *
+      revealOf(reveal.value, row);
   };
 
   const left = -box.w / 2 + 14;

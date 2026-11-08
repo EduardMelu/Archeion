@@ -26,9 +26,13 @@ function transact<T>(
   return database().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
-        const request = run(db.transaction(store, mode).objectStore(store));
+        const transaction = db.transaction(store, mode);
+        const request = run(transaction.objectStore(store));
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
+        // Commit at once rather than when the page next has a moment to spare: a draft saved just
+        // before a reload or close, while the map is still animating, must not be lost.
+        if (mode === "readwrite") transaction.commit();
       }),
   );
 }

@@ -10,7 +10,7 @@ import { dyedEdges } from "../logic/tracer";
 import { useStore } from "../store";
 import { EdgeRibbon, type EdgeTone, Stations } from "./Edges";
 import { applyPartTheme, partMaterial } from "./materials";
-import { approach } from "./motion";
+import { approach, DRAW_SECONDS, easeFlight, frameDelta, motion } from "./motion";
 import { FONTS, Label, labelStrength, PartBox, type TextMesh } from "./Parts";
 import type { SceneTheme } from "./theme";
 
@@ -75,6 +75,8 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
   const invalidate = useThree((state) => state.invalidate);
   const layer = useRef({ value: frame.scope === null ? 1 : 0 }).current;
   const open = useRef({ value: frame.scope === null ? 1 : 0 }).current;
+  // The platform is simply there; an opened scope is drawn while the camera flies in.
+  const draw = useRef({ value: frame.scope === null || exiting || motion.reduced ? 1 : 0 }).current;
   const titleRef = useRef<TextMesh | null>(null);
   const graph = useMemo(() => scopeGraph(index, frame.scope), [index, frame.scope]);
   const base = depth * 100;
@@ -99,14 +101,21 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
     const targetLayer = exiting ? 0 : active ? 1 : theme.ghost;
     open.value = approach(open.value, targetOpen, delta, 11);
     layer.value = approach(layer.value, targetLayer, delta, 11);
+    if (draw.value < 1 && !exiting) {
+      draw.value = motion.reduced ? 1 : Math.min(1, draw.value + frameDelta(delta) / DRAW_SECONDS);
+    }
     if (plateMaterial && frame.box) {
       const w = frame.box.w + (frame.rect.w - frame.box.w) * open.value;
       const h = frame.box.h + (frame.rect.h - frame.box.h) * open.value;
       (plateMaterial.uniforms.uSize as { value: number[] }).value = [w, h];
       (plateMaterial.uniforms.uAlpha as { value: number }).value = Math.min(1, open.value * 6);
+      (plateMaterial.uniforms.uTrace as { value: number }).value = easeFlight(
+        Math.min(1, draw.value / 0.55),
+      );
     }
     if (titleRef.current) titleRef.current.fillOpacity = labelStrength(layer.value, theme.ghost);
-    if (open.value !== targetOpen || layer.value !== targetLayer) invalidate();
+    if (open.value !== targetOpen || layer.value !== targetLayer || (draw.value < 1 && !exiting))
+      invalidate();
   });
 
   const setTitle = useCallback((mesh: TextMesh | null) => {
@@ -203,6 +212,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               dye={current === edge.key ? "current" : passed.has(edge.key) ? "passed" : "none"}
               theme={theme}
               layer={layer}
+              draw={draw}
               order={base + 1}
               onSelect={active ? selectEdge : null}
             />
@@ -220,12 +230,14 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
             (model.eye === "tracer" && model.flowStep !== null)
           }
           layer={layer}
+          draw={draw}
           order={base + 3}
         />
         {graph.nodes.map((node) => {
           const box = layout.nodes[node.id];
           const nodePart = index.parts.get(node.part);
           if (!box || !nodePart) return null;
+          const row = (box.y + box.h / 2) / Math.max(1, layout.height);
           if (node.type === "stub") {
             return (
               <PartBox
@@ -251,6 +263,8 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
                 stub
                 theme={theme}
                 layer={layer}
+                reveal={draw}
+                row={row}
                 frameScale={frame.scale}
                 order={base + 2}
                 pingToken={0}
@@ -290,6 +304,8 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               stub={false}
               theme={theme}
               layer={layer}
+              reveal={draw}
+              row={row}
               frameScale={frame.scale}
               order={base + 2}
               pingToken={active ? model.pingToken : 0}

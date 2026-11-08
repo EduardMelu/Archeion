@@ -13,7 +13,7 @@ const FRAGMENT_PART = /* glsl */ `
   uniform vec2 uSize;
   uniform vec3 uFill, uLine, uLineMain, uAccent, uMarkColor, uBlipColor;
   uniform float uAlpha, uLayer, uFillAlpha, uFocus, uContext, uGlow, uSelected;
-  uniform float uDashed, uNotch, uMark, uBlip, uPing, uShadow, uStyle, uBeacon;
+  uniform float uDashed, uNotch, uMark, uBlip, uPing, uShadow, uStyle, uBeacon, uTrace;
   varying vec2 vP;
 
   float sdBox(vec2 p, vec2 b) {
@@ -25,6 +25,18 @@ const FRAGMENT_PART = /* glsl */ `
     vec2 q = abs(p) - b;
     float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
     return max(box, (q.x + q.y + c) * 0.7071);
+  }
+
+  // Distance round the outline, clockwise from the top-left corner, as a fraction of the whole.
+  float around(vec2 p, vec2 b) {
+    vec4 gaps = abs(vec4(p.y - b.y, p.x - b.x, p.y + b.y, p.x + b.x));
+    float m = min(min(gaps.x, gaps.y), min(gaps.z, gaps.w));
+    float s;
+    if (m == gaps.x) s = p.x + b.x;
+    else if (m == gaps.y) s = 2.0 * b.x + b.y - p.y;
+    else if (m == gaps.z) s = 3.0 * b.x + 2.0 * b.y - p.x;
+    else s = 4.0 * b.x + 3.0 * b.y + p.y;
+    return s / (4.0 * (b.x + b.y));
   }
 
   // Standard over-compositing of one layer onto the running colour.
@@ -49,7 +61,16 @@ const FRAGMENT_PART = /* glsl */ `
       float along = abs(vP.y) > b.y - px * 2.0 ? vP.x : vP.y;
       stroke *= step(0.5, fract(along / 11.0));
     }
-    vec3 line = mix(mix(uLine, uLineMain, uContext), uAccent * uGlow, uFocus);
+    // An opening frame draws its outline out from the title corner, both ways round.
+    float head = 0.0;
+    if (uTrace < 1.0) {
+      float s = around(vP, b);
+      float far = min(s, 1.0 - s) * 2.0;
+      float shown = 1.0 - smoothstep(uTrace - 0.015, uTrace, far);
+      head = smoothstep(uTrace - 0.12, uTrace, far) * shown;
+      stroke *= shown;
+    }
+    vec3 line = mix(mix(uLine, uLineMain, uContext), uAccent * uGlow, max(uFocus, head));
     over(color, line, stroke);
 
     // Each eye reads the same geometry through its own instrument treatment.
@@ -132,6 +153,7 @@ export function partMaterial(layer: { value: number }): ShaderMaterial {
       uShadow: { value: 0 },
       uStyle: { value: 0 },
       uBeacon: { value: 0 },
+      uTrace: { value: 1 },
     },
   });
 }
@@ -150,7 +172,7 @@ const VERTEX_RIBBON = /* glsl */ `
 
 const FRAGMENT_RIBBON = /* glsl */ `
   uniform vec3 uBase, uFocusColor;
-  uniform float uAlpha, uLayer, uFocus, uGlow, uDashed, uProgress;
+  uniform float uAlpha, uLayer, uFocus, uGlow, uDashed, uProgress, uLength, uPulse, uDraw;
   varying vec2 vLine;
   varying float vDistance;
 
@@ -160,19 +182,33 @@ const FRAGMENT_RIBBON = /* glsl */ `
     float body = 1.0 - smoothstep(1.0 - aa, 1.0, across);
     float dash = uDashed > 0.5 ? step(fract(vDistance / 13.0), 0.55) : 1.0;
 
+    // An opening scope draws each line from its source, led by a point of light.
+    float front = clamp((uDraw - 0.2) / 0.7, 0.0, 1.0) * 1.06;
+    float drawn = 1.0 - smoothstep(front - 0.06, front, vLine.y);
+    float tip = front < 1.0 ? smoothstep(front - 0.12, front - 0.03, vLine.y) * drawn : 0.0;
+
     // The followed flow dyes the line as the token passes, and the tint stays.
     float dye = 1.0 - smoothstep(uProgress - 0.004, uProgress + 0.004, vLine.y);
-    float lit = max(uFocus, dye);
-    vec3 color = mix(uBase, uFocusColor * uGlow, lit);
+    // Light trails the token, and cools once it lands. Above 1, it blooms in the dark theme.
+    float behind = (uProgress - vLine.y) * uLength;
+    float trail = uPulse * step(0.0, behind) * (1.0 - smoothstep(0.0, 110.0, behind));
 
-    float alpha = body * dash * uLayer * mix(uAlpha, 1.0, dye);
+    // While a pulse is on this line, the stretch ahead of it stays unlit, even when selected,
+    // so the light visibly charges the line as it passes.
+    float carrying = step(0.0, uProgress) * step(uProgress, 1.0);
+    float ahead = carrying * smoothstep(uProgress - 0.004, uProgress + 0.004, vLine.y);
+    float lit = max(max(uFocus * (1.0 - ahead), dye), tip);
+    vec3 color = mix(uBase, uFocusColor * uGlow, lit);
+    color = mix(color, uFocusColor * uGlow * 1.9, trail * trail);
+
+    float alpha = body * dash * uLayer * drawn * mix(uAlpha, 1.0, max(dye, tip));
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
   }
 `;
 
-export function ribbonMaterial(layer: { value: number }): ShaderMaterial {
+export function ribbonMaterial(layer: { value: number }, draw: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_RIBBON,
     fragmentShader: FRAGMENT_RIBBON,
@@ -189,6 +225,9 @@ export function ribbonMaterial(layer: { value: number }): ShaderMaterial {
       uGlow: { value: 1 },
       uDashed: { value: 0 },
       uProgress: { value: -0.01 },
+      uLength: { value: 1 },
+      uPulse: { value: 0 },
+      uDraw: draw,
     },
   });
 }
@@ -204,7 +243,7 @@ const VERTEX_STATION = /* glsl */ `
 
 const FRAGMENT_STATION = /* glsl */ `
   uniform vec3 uRing, uFill;
-  uniform float uAlpha, uLayer;
+  uniform float uAlpha, uLayer, uDraw;
   varying vec2 vOffset;
 
   void main() {
@@ -212,14 +251,15 @@ const FRAGMENT_STATION = /* glsl */ `
     float aa = fwidth(d);
     float disc = 1.0 - smoothstep(1.0 - aa, 1.0, d);
     float core = 1.0 - smoothstep(0.52 - aa, 0.52, d);
-    float alpha = disc * uAlpha * uLayer;
+    // Ports appear as their lines start to draw.
+    float alpha = disc * uAlpha * uLayer * smoothstep(0.15, 0.35, uDraw);
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(mix(uRing, uFill, core), alpha);
     #include <colorspace_fragment>
   }
 `;
 
-export function stationMaterial(layer: { value: number }): ShaderMaterial {
+export function stationMaterial(layer: { value: number }, draw: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_STATION,
     fragmentShader: FRAGMENT_STATION,
@@ -232,6 +272,7 @@ export function stationMaterial(layer: { value: number }): ShaderMaterial {
       uFill: { value: new Color() },
       uAlpha: { value: 1 },
       uLayer: layer,
+      uDraw: draw,
     },
   });
 }

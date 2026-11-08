@@ -19,10 +19,29 @@ export function approach(current: number, target: number, delta: number, rate = 
   return target + (current - target) * Math.exp(-rate * frameDelta(delta));
 }
 
-export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** Flights leave at once and settle onto their target: a confident arrival, never a slow start. */
+export const easeFlight = (t: number) => 1 - (1 - t) ** 4;
 
-/** Shared between the flow runner and the line it is dyeing. */
-export const tokenState = { edge: null as string | null, progress: 0, visible: false };
+/** A pulse holds a steady pace through the middle of a line. */
+export const easeTravel = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+
+/** Opening a scope draws it inside the camera's flight: outline, then lines, then parts. */
+export const DRAW_SECONDS = 0.62;
+
+/**
+ * How far one part has appeared, from its scope's draw progress and its row (0 top, 1 bottom).
+ * Every row has fully appeared by the time the draw completes.
+ */
+export function revealOf(draw: number, row: number): number {
+  const start = 0.15 + Math.min(1, Math.max(0, row)) * 0.45;
+  return Math.min(1, Math.max(0, (draw - start) / 0.4));
+}
+
+/** Shared between the flow runner and the line it is dyeing. `pulse` is the light trailing it. */
+export const tokenState = { edge: null as string | null, progress: 0, visible: false, pulse: 0 };
+
+/** The part a hop just reached. Each part compares `seq` with what it saw, to ring once. */
+export const arrival = { node: null as string | null, seq: 0 };
 
 /** Adaptive quality: resolution and effects give way before legibility or responsiveness. */
 export const QUALITY_LEVELS = [

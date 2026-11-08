@@ -2,7 +2,7 @@ import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry } from "three";
 import type { Point } from "../logic/layoutPolicy";
-import { chamferRoute, ribbon } from "../logic/route";
+import { chamferRoute, ribbon, routeLength } from "../logic/route";
 import { ribbonMaterial, setColor, stationMaterial } from "./materials";
 import { approach, tokenState } from "./motion";
 import type { SceneTheme } from "./theme";
@@ -84,12 +84,14 @@ export const EdgeRibbon = memo(function EdgeRibbon(props: {
   dye: "none" | "passed" | "current";
   theme: SceneTheme;
   layer: { value: number };
+  /** The scope's draw progress, shared by its lines, ports, and parts. */
+  draw: { value: number };
   order: number;
   onSelect: ((key: string) => void) | null;
 }) {
-  const { route, tone, dye, theme, layer, order, main, dashed, edgeKey, onSelect } = props;
+  const { route, tone, dye, theme, layer, draw, order, main, dashed, edgeKey, onSelect } = props;
   const invalidate = useThree((state) => state.invalidate);
-  const material = useMemo(() => ribbonMaterial(layer), [layer]);
+  const material = useMemo(() => ribbonMaterial(layer, draw), [layer, draw]);
   const shape = useMemo(() => chamferRoute(toWorld(route), CORNER), [route]);
   const geometry = useMemo(() => ribbonGeometry(shape, main ? 4 : 3, 2, true), [shape, main]);
   const hit = useMemo(() => (onSelect ? ribbonGeometry(shape, 16, 16) : null), [shape, onSelect]);
@@ -107,8 +109,9 @@ export const EdgeRibbon = memo(function EdgeRibbon(props: {
     setColor(material, "uFocusColor", theme.accent);
     (u.uGlow as { value: number }).value = theme.glow;
     (u.uDashed as { value: number }).value = dashed ? 1 : 0;
+    (u.uLength as { value: number }).value = routeLength(shape);
     invalidate();
-  }, [material, u, theme, dashed, main, invalidate]);
+  }, [material, u, theme, dashed, main, shape, invalidate]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tone and dye are wake-up triggers.
   useEffect(() => invalidate(), [tone, dye, invalidate]);
@@ -121,14 +124,10 @@ export const EdgeRibbon = memo(function EdgeRibbon(props: {
     c.focus = approach(c.focus, focus, delta);
     (u.uAlpha as { value: number }).value = c.alpha;
     (u.uFocus as { value: number }).value = c.focus;
+    const carrying = dye === "current" && tokenState.edge === edgeKey;
     (u.uProgress as { value: number }).value =
-      dye === "passed"
-        ? 1.01
-        : dye === "current"
-          ? tokenState.edge === edgeKey
-            ? tokenState.progress
-            : -0.01
-          : -0.01;
+      dye === "passed" ? 1.01 : carrying ? tokenState.progress : -0.01;
+    (u.uPulse as { value: number }).value = carrying ? tokenState.pulse : 0;
     if (c.alpha !== alpha || c.focus !== focus) invalidate();
   });
 
@@ -164,11 +163,12 @@ export const Stations = memo(function Stations(props: {
   fill: string;
   dim: boolean;
   layer: { value: number };
+  draw: { value: number };
   order: number;
 }) {
-  const { routes, theme, fill, dim, layer, order } = props;
+  const { routes, theme, fill, dim, layer, draw, order } = props;
   const invalidate = useThree((state) => state.invalidate);
-  const material = useMemo(() => stationMaterial(layer), [layer]);
+  const material = useMemo(() => stationMaterial(layer, draw), [layer, draw]);
   const geometry = useMemo(() => {
     const points = new Map<string, Point>();
     for (const route of routes) {
