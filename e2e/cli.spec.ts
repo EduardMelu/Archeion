@@ -135,6 +135,46 @@ test.describe("check and build", () => {
   });
 });
 
+test.describe("context", () => {
+  test("lists top-level IDs, then returns only the selected module and its direct context", () => {
+    const dir = path.join(fresh(), "platform");
+    cpSync(new URL("../test/fixtures/platform/", import.meta.url), dir, {
+      recursive: true,
+      filter: (source) => path.basename(source) !== ".generated",
+    });
+
+    const index = run("context", "-C", dir);
+    expect(index.status).toBe(0);
+    expect(index.stdout).toContain("orders-service");
+    expect(index.stdout).not.toContain("payments-client");
+
+    const parent = run("context", "orders-service", "-C", dir);
+    expect(parent.status).toBe(0);
+    expect(parent.stdout).toContain("payments-client");
+    expect(parent.stdout).not.toContain("Charge(payment)");
+
+    const module = run("context", "payments-client", "-C", dir);
+    expect(module.status).toBe(0);
+    expect(module.stdout).toContain("Charge(payment) submits a payment to the gateway.");
+    expect(module.stdout).toContain("Send charges through POST /charges.");
+    expect(module.stdout).toContain("backend:.archeion/parts/orders-service.md:");
+    expect(module.stdout).toContain("backend:src/Fixture.Backend/Payments/**");
+    expect(module.stdout).toContain("calls payment-gateway");
+    expect(module.stdout).not.toContain("Invoices controller");
+
+    const shipping = run("context", "shipping", "-C", dir);
+    expect(shipping.status).toBe(0);
+    expect(shipping.stdout).toContain("## Unresolved connections");
+    expect(shipping.stdout).toContain("calls unknown:carrier-api");
+    expect(shipping.stdout).toContain('"carrier-api" is not declared');
+    expect(existsSync(path.join(dir, ".archeion/.generated"))).toBe(false);
+
+    const missing = run("context", "missing-id", "-C", dir);
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain('Unknown part "missing-id"');
+  });
+});
+
 test.describe("import-trail", () => {
   const setup = () => {
     const dir = fresh();

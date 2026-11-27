@@ -31,7 +31,7 @@ The viewer validates each artifact once when loading. Core validation additional
 | Local layout cache | Presentation positions/routes keyed by workspace, scope, and stable part IDs. |
 | Exported trail JSON | Views/notes, snapshot identity, relevant comparison fingerprints. |
 
-Make graph.json deterministic for identical inputs: stable ordering, repo-relative evidence, resolved baselines, and content-derived working-state IDs. Build time belongs in build-info.json so rebuilding unchanged inputs does not create an architecture change.
+Serialize `graph.json` as compact JSON with stable ordering, repo-relative evidence, resolved baselines, and content-derived working-state IDs. Build time belongs in `build-info.json` so rebuilding unchanged inputs does not create an architecture change. The `context` command uses the same graph to render one part or the top-level index without writing artifacts.
 
 Write artifacts atomically. The viewer verifies matching digests and validates a new graph before replacing the previous usable model. Failed rebuilds remain visible. Generated outputs stay outside committed knowledge. Exact field names and authoring examples are established in the first implementation slice.
 

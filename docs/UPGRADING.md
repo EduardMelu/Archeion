@@ -67,8 +67,9 @@ with the newer version exported before changing tools.
 An upgrade does not make an unsupported language or client wrapper discoverable.
 In particular, Java/Maven extraction is still unavailable in 0.2.0. Use reviewed
 knowledge for those paths; unsupported calls remain unknown.
-The new request view does not establish live traffic or endpoint-specific database
-access. See [extraction coverage](EXTRACTION-COVERAGE.md).
+Request evidence describes supported call sites and route matches. Live traffic
+and endpoint-specific database access require runtime evidence. See
+[extraction coverage](EXTRACTION-COVERAGE.md).
 
 Rebuild generated artifacts after updating the tool. The viewer is served from the
 tool checkout and generated files in the target repo stay local.

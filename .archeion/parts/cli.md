@@ -13,9 +13,16 @@ parts:
   commands:
     kind: module
     name: Commands
-    does: The init, check, build, view, and import-trail commands
+    does: Initializes knowledge and routes validation, builds, exploration, and trail imports
     code: ["packages/cli/src/cli.ts"]
     tech: commander
+  module-context:
+    kind: module
+    name: Module context
+    does: Prints a part's reviewed guidance and direct relationships as a short terminal view
+    code: ["packages/cli/src/context.ts"]
+    interface: ["renderContext(graph, id?) returns Markdown, or null for an unknown ID."]
+    rules: ["Show direct context only and keep unresolved links visible."]
   build-pipeline:
     kind: module
     name: Build pipeline
@@ -44,6 +51,7 @@ parts:
     tech: esbuild
 links:
   - commands uses build-pipeline
+  - commands uses module-context
   - commands uses local-server
   - build-pipeline uses git-evidence
   - build-pipeline uses assembler

@@ -11,6 +11,7 @@ import {
   trailSchema,
 } from "@archeion/core";
 import { Command } from "commander";
+import { renderContext } from "./context";
 import {
   artifactsDir,
   GENERATED_DIR,
@@ -125,6 +126,25 @@ program
       await writeFailure(outDir, error instanceof Error ? error.message : String(error));
       fail(error);
     }
+  });
+
+program
+  .command("context")
+  .description("Print compact architecture context for one part, or list the top-level parts.")
+  .argument("[part]", "stable part ID")
+  .option("-C, --dir <dir>", "workspace directory", ".")
+  .action(async (part: string | undefined, options: { dir: string }) => {
+    const { graph, errors } = await runBuild({ root: options.dir }).catch(fail);
+    const context = renderContext(graph, part);
+    if (context === null) {
+      console.error(`Unknown part "${part}". Run context without a part ID to list top-level IDs.`);
+    } else {
+      console.log(context);
+    }
+    if (errors > 0) {
+      console.error(`Map has ${errors} validation error(s). Run \`archeion check\` for details.`);
+    }
+    process.exitCode = errors > 0 || context === null ? 1 : 0;
   });
 
 program

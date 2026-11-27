@@ -62,10 +62,11 @@ function PartChanges({ index, part }: { index: GraphIndex; part: Part }) {
     );
   }, [comparison.files, index, part.id]);
   const dependencies = comparison.dependencies.filter((d) => d.parts.includes(part.id));
-  if (!change && inside.length === 0 && dependencies.length === 0) return null;
+  const count = inside.length + dependencies.length;
+  if (count === 0 && !change?.agentTrailer) return null;
   return (
     <details className={p.detail}>
-      <summary>Changes against the baseline</summary>
+      <summary>Changes from baseline {count > 0 ? <span>{count}</span> : null}</summary>
       {change?.agentTrailer ? (
         <p className={s.note}>
           <span className={`${s.tag} ${s.tagAgent}`}>agent trailer</span> A commit touching this
@@ -97,12 +98,51 @@ function PartChanges({ index, part }: { index: GraphIndex; part: Part }) {
   );
 }
 
+function PartSources({ part }: { part: Part }) {
+  const [showEvidence, setShowEvidence] = useState(false);
+  const sourceFiles = new Set(part.evidence.map(({ repo, file }) => `${repo}\0${file}`));
+  const additionalPaths = part.code.filter(
+    ({ repo, glob }) => !sourceFiles.has(`${repo}\0${glob}`),
+  );
+  const count = part.evidence.length + additionalPaths.length;
+  if (count === 0) return null;
+
+  return (
+    <details className={p.detail} onToggle={(event) => setShowEvidence(event.currentTarget.open)}>
+      <summary>
+        Sources &amp; evidence <span>{count}</span>
+      </summary>
+      {showEvidence ? (
+        <>
+          {part.evidence.length > 0 ? <EvidenceList items={part.evidence} /> : null}
+          {additionalPaths.length > 0 ? (
+            <>
+              <h4 className={p.sourceHeading}>Additional code paths</h4>
+              <ul>
+                {additionalPaths.map(({ repo, glob }) => (
+                  <li className={s.evidenceRow} key={`${repo}\0${glob}`}>
+                    <span className={s.mono}>
+                      {repo}:{glob}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </>
+      ) : null}
+    </details>
+  );
+}
+
 function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
   const { open, reveal, select } = useStore.getState();
   const scope = useStore((state) => state.scope);
-  const [showEvidence, setShowEvidence] = useState(false);
   const diagnostics = index.diagnostics.get(part.id) ?? [];
-  const hasDetails = part.about || part.resource || part.topics.length > 0;
+  const about = part.about === part.does ? null : part.about;
+  const hasMetadata = part.resource || part.topics.length > 0;
+  const canOpen = part.hasInside && scope !== part.id;
+  const canReveal = part.parent !== scope && scope !== part.id;
 
   return (
     <>
@@ -133,21 +173,24 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
         ))}
         {part.tech ? <span className={p.repoBadge}>{part.tech}</span> : null}
         {part.owner ? <span className={p.repoBadge}>{part.owner}</span> : null}
+        {part.provenance !== "reviewed" ? <ProvenanceTag value={part.provenance} /> : null}
       </div>
       {part.does ? <p className={p.purpose}>{part.does}</p> : null}
       {part.resource ? <p className={`${p.technology} ${s.mono}`}>{part.resource.type}</p> : null}
-      <div className={p.inspectorActions}>
-        {part.hasInside && scope !== part.id ? (
-          <button type="button" className={p.primaryButton} onClick={() => open(part.id)}>
-            Open inside
-          </button>
-        ) : null}
-        {part.parent !== scope && scope !== part.id ? (
-          <button type="button" className={s.button} onClick={() => reveal(part.id)}>
-            Show on the map
-          </button>
-        ) : null}
-      </div>
+      {canOpen || canReveal ? (
+        <div className={p.inspectorActions}>
+          {canOpen ? (
+            <button type="button" className={p.primaryButton} onClick={() => open(part.id)}>
+              Open inside
+            </button>
+          ) : null}
+          {canReveal ? (
+            <button type="button" className={s.button} onClick={() => reveal(part.id)}>
+              Show on the map
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {diagnostics.length > 0 ? (
         <div className={p.issues}>
@@ -196,7 +239,7 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
 
       <h3 className={s.sectionTitle}>Connected to</h3>
       <ConnectionRows index={index} part={part} />
-      <PartChanges index={index} part={part} />
+      <PartSources part={part} />
       {part.dependencies.length > 0 ? (
         <details className={p.detail}>
           <summary>
@@ -216,55 +259,29 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
           </ul>
         </details>
       ) : null}
-      {hasDetails ? (
+      {about || hasMetadata ? (
         <details className={p.detail}>
           <summary>More about this part</summary>
-          {part.about && part.about !== part.does ? (
-            <p className={p.description}>{part.about}</p>
+          {about ? <p className={p.description}>{about}</p> : null}
+          {hasMetadata ? (
+            <dl className={s.factGrid}>
+              {part.resource ? (
+                <>
+                  <dt>Resource identity</dt>
+                  <dd className={s.mono}>{part.resource.identifier}</dd>
+                </>
+              ) : null}
+              {part.topics.length > 0 ? (
+                <>
+                  <dt>Topics</dt>
+                  <dd>{part.topics.join(", ")}</dd>
+                </>
+              ) : null}
+            </dl>
           ) : null}
-          <dl className={s.factGrid}>
-            {part.resource ? (
-              <>
-                <dt>Resource identity</dt>
-                <dd className={s.mono}>{part.resource.identifier}</dd>
-              </>
-            ) : null}
-            {part.topics.length > 0 ? (
-              <>
-                <dt>Topics</dt>
-                <dd>{part.topics.join(", ")}</dd>
-              </>
-            ) : null}
-          </dl>
         </details>
       ) : null}
-      <details
-        className={p.detail}
-        open={showEvidence}
-        onToggle={(event) => setShowEvidence(event.currentTarget.open)}
-      >
-        <summary>
-          Sources &amp; evidence <span>{part.evidence.length}</span>
-        </summary>
-        <div className={s.tags}>
-          <ProvenanceTag value={part.provenance} />
-        </div>
-        {showEvidence ? <EvidenceList items={part.evidence} /> : null}
-        {showEvidence && part.code.length > 0 ? (
-          <>
-            <h3 className={s.sectionTitle}>Code locations</h3>
-            <ul>
-              {part.code.map((code) => (
-                <li className={s.evidenceRow} key={`${code.repo}|${code.glob}`}>
-                  <span className={s.mono}>
-                    {code.repo}:{code.glob}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </details>
+      <PartChanges index={index} part={part} />
     </>
   );
 }

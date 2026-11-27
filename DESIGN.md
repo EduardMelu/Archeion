@@ -206,6 +206,8 @@ information live in the `⋯` menu.
 **Inspector.** Give a module's purpose, reviewed interface, and important logic
 in that order. Omit the interface section when no interface was authored.
 Connections follow, with source evidence and metadata expanding on demand.
+Show exact code locations once in Sources & evidence. Keep broader path mappings
+and line-specific evidence available. Put secondary change details below sources.
 A frame whose content already names it hides its title and keeps its accessible name.
 
 ## Motion

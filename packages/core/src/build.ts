@@ -64,7 +64,7 @@ export const sha256 = (value: string | Uint8Array) =>
   createHash("sha256").update(value).digest("hex");
 
 export function serializeGraph(graph: Graph): string {
-  return `${JSON.stringify(graph, null, 2)}\n`;
+  return `${JSON.stringify(graph)}\n`;
 }
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

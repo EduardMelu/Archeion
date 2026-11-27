@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Graph } from "@archeion/core/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { CLI, PORTS } from "./global-setup.ts";
 
@@ -375,6 +376,10 @@ test.describe("Map navigation", () => {
   test("reduced motion opens a part immediately", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await ready(page);
+    // Open the inspector before measuring so its width is already reserved.
+    await outline(page).getByRole("button", { name: "Order bus", exact: true }).click();
+    await expect(inspector(page).getByRole("heading", { name: "Order bus" })).toBeVisible();
+    await settled(page);
     const start = await page.evaluate(() => window.__archeion.camera());
     await outline(page).getByRole("button", { name: "Orders service", exact: true }).click();
     await settled(page);
@@ -430,11 +435,13 @@ test.describe("O2: exploration stays local", () => {
         external.push(request.url());
       }
     });
-    const original = await (
+    const graph: Graph = await (
       await page.request.get(`http://127.0.0.1:${PORTS.platform}/data/graph.json`)
-    ).text();
-    const body = original.replace('"name": "Order bus"', '"name": "注文バス"');
-    expect(body).not.toBe(original);
+    ).json();
+    const bus = graph.parts.find(({ id }) => id === "order-bus");
+    if (!bus) throw new Error("Order bus is missing from the fixture.");
+    bus.name = "注文バス";
+    const body = JSON.stringify(graph);
     await page.route("**/data/graph.json", (route) =>
       route.fulfill({ contentType: "application/json", body }),
     );

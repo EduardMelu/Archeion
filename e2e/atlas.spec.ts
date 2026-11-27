@@ -119,6 +119,25 @@ test("opening a module puts its purpose, interface, logic, and source in reach",
   await expect(
     inspector.getByText(/backend:src\/Fixture\.Backend\/Payments\/PaymentsClient\.cs/).first(),
   ).toBeVisible();
+  await expect(
+    inspector.getByText("backend:src/Fixture.Backend/Payments/**", { exact: true }),
+  ).toBeVisible();
+});
+
+test("the inspector shows an exact source path once and keeps its reviewed note", async ({
+  page,
+}) => {
+  await page.goto(`http://127.0.0.1:${PORTS.self}/?debug&quality=0`);
+  await page.getByRole("button", { name: "Parts", exact: true }).click();
+  const parts = page.getByRole("navigation", { name: "Parts", exact: true });
+  await parts.getByRole("button", { name: "Core", exact: true }).press("Enter");
+  await parts.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
+  const inspector = page.getByRole("region", { name: "Inspector" });
+  await inspector.locator("summary").filter({ hasText: "Sources & evidence" }).press("Enter");
+  await expect(
+    inspector.getByText("archeion:packages/core/src/compare.ts", { exact: true }),
+  ).toHaveCount(1, { timeout: 1500 });
+  await expect(inspector.getByText("Reviewed note", { exact: true })).toBeVisible();
 });
 
 test("an older graph opens in Atlas and restores a legacy saved view", async ({ page }) => {

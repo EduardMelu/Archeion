@@ -31,10 +31,9 @@ signature, including routes with no matched caller. Each entry has a stable ID,
 method/path, repository-qualified evidence, and an `owners` list. Empty or multiple
 owners preserve unmapped or ambiguous ownership. Corroborating C#/OpenAPI evidence
 for one owned signature is merged; unrelated unmapped routes stay separate.
-These are source/contract signatures, not a count of deployed handlers or proof
-of reachability. The viewer's serving lane can therefore show more endpoints than
-there are outgoing requests. Old graphs without a catalog load with an empty list
-and retain their available request candidates.
+These are source and contract signatures. Endpoint reachability requires runtime
+evidence. Old graphs without a catalog load with an empty list and retain their
+available request candidates.
 
 `graph.json` includes `requests` in addition to aggregated module connections.
 Each supported call retains its method/path, caller file and line, reviewed target

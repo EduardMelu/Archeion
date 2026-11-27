@@ -68,30 +68,39 @@
 }
 
 .detail {
-  margin-top: 18px;
+  margin-top: 14px;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
+  padding-top: 4px;
 }
 
-.detail summary {
-  color: var(--text-dim);
+.detail > summary {
+  padding-block: 8px;
+  color: var(--text);
   font-size: var(--text-sm);
+  font-weight: 500;
   cursor: pointer;
 }
 
-.detail summary::marker {
+.detail > summary:hover,
+.detail > summary::marker {
   color: var(--accent);
 }
 
-.detail summary span {
+.detail > summary > span {
   margin-left: 5px;
   color: var(--accent);
   font-family: var(--font-mono);
 }
 
 .detail[open] > summary {
-  margin-bottom: 12px;
-  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.sourceHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .identity {

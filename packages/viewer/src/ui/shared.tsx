@@ -34,6 +34,15 @@ export const ProvenanceTag = ({ value }: { value: Provenance }) => (
   </span>
 );
 
+const EVIDENCE_LABEL: Record<Evidence["kind"], string> = {
+  knowledge: "Reviewed note",
+  code: "Source file",
+  contract: "API contract",
+  infrastructure: "Infrastructure definition",
+  configuration: "Configuration",
+  manifest: "Dependency manifest",
+};
+
 export function EvidenceList({ items }: { items: Evidence[] }) {
   if (items.length === 0) return <p className={s.note}>No evidence is recorded.</p>;
   return (
@@ -48,7 +57,7 @@ export function EvidenceList({ items }: { items: Evidence[] }) {
             {item.line ? `:${item.line}` : ""}
           </span>
           <span className={s.rowMeta}>
-            {item.kind}
+            {EVIDENCE_LABEL[item.kind]}
             {item.detail ? ` · ${item.detail}` : ""}
           </span>
         </li>

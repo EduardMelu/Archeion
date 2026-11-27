@@ -45,9 +45,8 @@ node ../Archeion/packages/cli/dist/cli.js init -C .
 adds Git ignore rules for `.archeion/.generated/` and `.archeion/viewer/`.
 The viewer runs from the tool checkout. Commit reviewed notes and the ignore rules
 in the target repo. Keep generated files and any local viewer copy out of Git.
-Replace the
-placeholder with a few parts that answer useful questions. Only if these
-directories and this call exist, it could read:
+Replace the placeholder with a few parts. Match the example's globs, calls, and
+module rules to the actual source.
 
 ````markdown
 ---
@@ -100,10 +99,11 @@ links:
 For later updates, read only the changed files, the affected knowledge, and nearby
 IDs. Patch those notes rather than regenerating the map.
 
-## 2. Validate and look at it
+## 2. Validate and explore
 
 ```sh
 node ../Archeion/packages/cli/dist/cli.js check -C .
+node ../Archeion/packages/cli/dist/cli.js context records-policy -C .
 node ../Archeion/packages/cli/dist/cli.js view -C . --no-open
 ```
 
@@ -114,8 +114,14 @@ whether the description is semantically correct.
 Open the printed loopback URL and use Atlas to inspect ownership, nesting, and
 connections. Hover a part to highlight its connections, or open Parts to navigate
 by keyboard. Open a module to see its purpose, reviewed interface and logic, and
-source evidence.
-`--watch` rebuilds while you edit. Neither command calls an LLM or builds the project.
+source evidence. `--watch` rebuilds while you edit.
+
+For a coding task, run `context` without an ID to discover the top-level parts.
+Then run it with an ID to see that part's reviewed guidance, source locations,
+children, and direct connections. Output comes from the current files and writes
+no artifacts. Long lists of extracted evidence and links show omission counts.
+Open Atlas for the full evidence. All three commands run locally without a model
+or a target-project build.
 
 Atlas marks changes against the default branch, or shows local edits on that
 branch. Pick another baseline with `view --base <ref>`. Missing Git history leaves
@@ -171,11 +177,8 @@ Adapt the path and the project's review rules:
 ```markdown
 ## Architecture knowledge
 
-- Before changing a module responsibility, public interface, or dependency,
-  read its entry in `.archeion/`. Update only the affected notes in the same change.
-- From this repo, run `node ../Archeion/packages/cli/dist/cli.js check -C .`
-  and review each warning.
-- Keep IDs stable. Never invent behavior, edit `.archeion/.generated/`, put secrets in
-  knowledge, or rewrite intent to approve code. Name inspected files and gaps in the handoff.
-- Adding parts? Read `../Archeion/docs/KNOWLEDGE-FORMAT.md` first.
+- Read the affected `.archeion/` entry or use the `archeion-atlas` skill before
+  changing a module's responsibility, interface, or dependencies.
+- Update only affected notes. Keep IDs stable and generated output local.
+- Run `node ../Archeion/packages/cli/dist/cli.js check -C .` and review warnings.
 ```

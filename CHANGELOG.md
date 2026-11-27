@@ -6,6 +6,8 @@
 - Show each module's purpose, reviewed interface, important logic, and evidence.
 - Ignore generated output and local viewer copies in projects initialized for Atlas.
 - Add skills to onboard and explore a repo using a sibling Archeion checkout.
+- Add `context [part-id]` to read module guidance and direct relationships from
+  the terminal. Write compact graph JSON with the same schema and evidence.
 - Rebuild previously generated graphs with the updated tool. Existing saved
   investigations still restore their map positions.
 - Keep the map in view while opening parts and loading their labels. Hover a part

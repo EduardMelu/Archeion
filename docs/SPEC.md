@@ -22,9 +22,11 @@ system may span several repositories.
 
 The CLI builds a graph from reviewed `.archeion/` notes and supported source
 evidence. It writes the graph deterministically and serves Atlas on loopback
-from the tool checkout. It makes no model calls and does not build the mapped
-project. The generated graph and viewer files are local artifacts. For Archeion's setup, the target project can track
-the reviewed notes and ignore rules.
+from the tool checkout. `context` renders a top-level index or one module's
+interface, rules, source pointers, and direct relationships from current files.
+The CLI makes no model calls and does not build the mapped project. The generated
+graph and viewer files stay local. Track the reviewed notes and ignore rules
+in the mapped repository.
 
 See the [knowledge format](KNOWLEDGE-FORMAT.md) and [onboarding guide](AGENT-ONBOARDING.md)
 for authoring and the [verification guide](../reports/ACCEPTANCE.md) for checks.
