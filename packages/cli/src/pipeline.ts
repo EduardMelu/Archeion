@@ -25,6 +25,7 @@ import { collectGitFacts, git } from "./git";
 
 export const TOOL_VERSION = pkg.version;
 export const GENERATED_DIR = `${KNOWLEDGE_DIR}.generated`;
+export const LOCAL_VIEWER_DIR = `${KNOWLEDGE_DIR}viewer`;
 
 const TEXT_FILE = /\.(cs|csproj|ts|tsx|json|ya?ml|md)$/i;
 const MAX_TEXT_BYTES = 1024 * 1024;
@@ -64,7 +65,12 @@ async function listFiles(dir: string): Promise<string[]> {
 async function readFiles(dir: string, only?: (file: string) => boolean): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
   for (const file of (await listFiles(dir)).sort()) {
-    if (file.startsWith(`${GENERATED_DIR}/`) || (only && !only(file))) continue;
+    if (
+      file.startsWith(`${GENERATED_DIR}/`) ||
+      file.startsWith(`${LOCAL_VIEWER_DIR}/`) ||
+      (only && !only(file))
+    )
+      continue;
     const bytes = await readFile(path.join(dir, file)).catch(() => null);
     if (!bytes) continue; // Tracked but deleted locally; Git facts report the removal.
     const isText = TEXT_FILE.test(file) && bytes.byteLength <= MAX_TEXT_BYTES;

@@ -9,7 +9,7 @@ language, or graph-format migration is introduced.
 
 Keep the full generated graph and reduce what a contributor must author. A normal
 code-owned responsibility starts with stable ID, kind, purpose, and real file
-ownership. Optional metadata, routing hints, authored links, and prepared flows
+ownership. Optional metadata, routing hints and authored links
 are added only when useful. Keep the existing Markdown/YAML format and stable IDs.
 The [small profile](../docs/KNOWLEDGE-FORMAT.md#start-with-a-small-authoring-profile)
 and [onboarding instructions](../docs/AGENT-ONBOARDING.md) now document this workflow.
@@ -46,7 +46,7 @@ alone is not established here as the determining factor.
 ## Local audit
 
 Per-part fields already use a strict Zod schema, and the format already limits
-file length, part counts, descriptions, and flow steps. Duplicate declarations,
+file length, part counts, and descriptions. Duplicate declarations,
 unknown references, missing contracts, and unsupported syntax have diagnostics.
 However, top-level map/flow shapes were cast before use: misspelled sections could
 disappear, malformed lists could crash, and an array could become numeric part

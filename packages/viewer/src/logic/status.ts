@@ -2,7 +2,7 @@ import type { GraphIndex } from "./graphIndex";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** One glance: how big, what changed, and what is unknown. Radar names each baseline. */
+/** One glance: how big, what changed, and what is unknown. */
 export function statusSentence(index: GraphIndex): string {
   const { graph } = index;
   const parts = graph.parts.filter((p) => p.kind !== "unknown").length;

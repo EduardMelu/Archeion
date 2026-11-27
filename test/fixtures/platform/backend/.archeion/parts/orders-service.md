@@ -28,6 +28,8 @@ parts:
     name: Payments client
     does: Charges cards through the payment gateway
     code: ["src/Fixture.Backend/Payments/**"]
+    interface: ["Charge(payment) submits a payment to the gateway."]
+    rules: ["Send charges through POST /charges."]
     httpTargets: { "/charges": payment-gateway }
   order-events:
     kind: module

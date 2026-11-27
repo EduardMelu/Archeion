@@ -2,12 +2,10 @@ import type { Connection, Part } from "@archeion/core/contracts";
 import { useMemo, useState } from "react";
 import type { GraphIndex } from "../logic/graphIndex";
 import { pathTo } from "../logic/graphIndex";
-import { motion } from "../scene/motion";
 import { useStore } from "../store";
-import { Close, KindIcon, Play } from "./icons";
+import { Close, KindIcon } from "./icons";
 import p from "./Panels.module.css";
-import { RequestDetails } from "./Requests";
-import { EvidenceList, FailMark, Frame, ProvenanceTag, shortSha, WarnMark } from "./shared";
+import { EvidenceList, FailMark, Frame, ProvenanceTag, WarnMark } from "./shared";
 import s from "./ui.module.css";
 
 const INCOMING: Record<Connection["verb"], string> = {
@@ -56,7 +54,6 @@ function ConnectionRows({ index, part }: { index: GraphIndex; part: Part }) {
 }
 
 function PartChanges({ index, part }: { index: GraphIndex; part: Part }) {
-  const eye = useStore((state) => state.eye);
   const { comparison } = index.graph;
   const change = index.changes.get(part.id);
   const inside = useMemo(() => {
@@ -67,7 +64,7 @@ function PartChanges({ index, part }: { index: GraphIndex; part: Part }) {
   const dependencies = comparison.dependencies.filter((d) => d.parts.includes(part.id));
   if (!change && inside.length === 0 && dependencies.length === 0) return null;
   return (
-    <details className={p.detail} open={eye === "radar" ? true : undefined}>
+    <details className={p.detail}>
       <summary>Changes against the baseline</summary>
       {change?.agentTrailer ? (
         <p className={s.note}>
@@ -105,9 +102,6 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
   const scope = useStore((state) => state.scope);
   const [showEvidence, setShowEvidence] = useState(false);
   const diagnostics = index.diagnostics.get(part.id) ?? [];
-  const flows = index.graph.flows.filter((flow) =>
-    flow.steps.some((step) => step.from === part.id || step.to === part.id),
-  );
   const hasDetails = part.about || part.resource || part.topics.length > 0;
 
   return (
@@ -165,18 +159,22 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
           ))}
         </div>
       ) : null}
-      {part.reuse.length > 0 ? (
-        <section className={p.reuseSection} aria-label="Reuse this capability">
-          <h3>Already available here</h3>
-          {part.reuse.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-        </section>
+      {part.interface?.length ? (
+        <>
+          <h3 className={s.sectionTitle}>Interface</h3>
+          <ul>
+            {part.interface.map((entry) => (
+              <li key={entry} className={s.evidenceRow}>
+                {entry}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
 
       {part.rules.length > 0 ? (
         <>
-          <h3 className={s.sectionTitle}>Rules</h3>
+          <h3 className={s.sectionTitle}>{part.kind === "module" ? "Logic & rules" : "Rules"}</h3>
           <ul>
             {part.rules.map((rule) => (
               <li key={rule} className={s.evidenceRow}>
@@ -187,36 +185,17 @@ function PartDetails({ index, part }: { index: GraphIndex; part: Part }) {
         </>
       ) : null}
 
-      <h3 className={s.sectionTitle}>Connected to</h3>
-      <ConnectionRows index={index} part={part} />
-      {flows.length > 0 ? (
-        <>
-          <h3 className={s.sectionTitle}>Flows</h3>
-          <ul>
-            {flows.map((flow) => (
-              <li key={flow.id}>
-                <button
-                  type="button"
-                  className={p.flowLink}
-                  onClick={() => {
-                    const { setEye, setFlow, goToStep, setPlaying } = useStore.getState();
-                    setEye("tracer");
-                    setFlow(flow.id);
-                    goToStep(
-                      flow.steps.findIndex((step) => step.from === part.id || step.to === part.id),
-                    );
-                    setPlaying(!motion.reduced);
-                  }}
-                >
-                  <Play />
-                  <span>{flow.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+      {part.reuse.length > 0 ? (
+        <section className={p.reuseSection} aria-label="Reuse this capability">
+          <h3>Already available here</h3>
+          {part.reuse.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </section>
       ) : null}
 
+      <h3 className={s.sectionTitle}>Connected to</h3>
+      <ConnectionRows index={index} part={part} />
       <PartChanges index={index} part={part} />
       {part.dependencies.length > 0 ? (
         <details className={p.detail}>
@@ -342,16 +321,6 @@ export function Inspector() {
   const { select } = useStore.getState();
   if (!index || !selection) return null;
 
-  if (selection.type === "request") {
-    const request = index.graph.requests.find((item) => item.id === selection.id);
-    if (!request) return null;
-    return (
-      <Frame title="Request" grow hideTitle>
-        <RequestDetails key={request.id} index={index} request={request} />
-      </Frame>
-    );
-  }
-
   if (selection.type === "part") {
     const part = index.parts.get(selection.id);
     if (!part) return null;
@@ -363,38 +332,7 @@ export function Inspector() {
     );
   }
 
-  if (selection.type === "removed") {
-    const removed = index.graph.comparison.removedParts.find((p) => p.id === selection.id);
-    if (!removed) return null;
-    const baseline = index.graph.comparison.repos.find((r) => r.repo === removed.repo)?.baseline;
-    return (
-      <Frame title="Inspector" grow hideTitle>
-        <div className={s.inspectorHead}>
-          <h3 className={s.inspectorName}>{removed.name}</h3>
-          <button
-            type="button"
-            className={s.iconButton}
-            aria-label="Close the inspector"
-            onClick={() => select(null)}
-          >
-            <Close />
-          </button>
-        </div>
-        <div className={s.tags}>
-          <span className={s.tag}>removed</span>
-          <span className={s.tag}>{removed.kind}</span>
-          <span className={s.tag}>{removed.repo}</span>
-        </div>
-        <p className={s.body}>{removed.does}</p>
-        <p className={s.note} style={{ marginTop: 8 }}>
-          Declared at {baseline?.ref ?? "the baseline"} ({shortSha(baseline?.sha)}) and absent from
-          the current knowledge. It is listed here so a removal stays inspectable; it has no place
-          on the current map.
-        </p>
-      </Frame>
-    );
-  }
-
+  if (selection.type !== "edge") return null;
   const connections = selection.connections
     .map((id) => index.connections.get(id))
     .filter((c): c is Connection => c !== undefined);

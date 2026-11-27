@@ -36,7 +36,6 @@ const minimalGraph = () => ({
     },
   ],
   connections: [],
-  flows: [],
   coverage: [],
   comparison: { repos: [], files: [], commits: [], dependencies: [], parts: [], removedParts: [] },
   trails: [],

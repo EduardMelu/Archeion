@@ -1,4 +1,4 @@
-import type { Flow, Part } from "@archeion/core/contracts";
+import type { Part } from "@archeion/core/contracts";
 import { useFrame, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { PartVisual, TriageMark } from "../logic/emphasis";
@@ -6,7 +6,6 @@ import { FRAME_TOP, type Frame } from "../logic/frames";
 import { type GraphIndex, type ScopeEdge, scopeGraph } from "../logic/graphIndex";
 import { safeLabel } from "../logic/labels";
 import type { CachedLayout, Point } from "../logic/layoutPolicy";
-import { dyedEdges } from "../logic/tracer";
 import { useStore } from "../store";
 import { EdgeRibbon, type EdgeTone, Stations } from "./Edges";
 import { applyPartTheme, partMaterial } from "./materials";
@@ -31,15 +30,10 @@ export interface SceneModel {
   hoveredPart: string | null;
   hoveredRepo: string | null;
   selectedConnections: Set<string>;
-  flow: Flow | null;
-  flowStep: number | null;
   theme: SceneTheme;
-  eye: string;
-  pingToken: number;
-  sonarActive: boolean;
 }
 
-function edgeTone(edge: ScopeEdge, model: SceneModel, dyed: boolean): EdgeTone {
+function edgeTone(edge: ScopeEdge, model: SceneModel): EdgeTone {
   if (model.hoveredPart) {
     return edge.from === model.hoveredPart || edge.to === model.hoveredPart ? "focus" : "dim";
   }
@@ -48,20 +42,13 @@ function edgeTone(edge: ScopeEdge, model: SceneModel, dyed: boolean): EdgeTone {
     return lit && model.visuals.get(edge.to)?.tone === "focus" ? "focus" : "dim";
   }
   if (edge.connections.some((id) => model.selectedConnections.has(id))) return "focus";
-  const from = model.visuals.get(edge.from);
-  const to = model.visuals.get(edge.to);
-  if (model.eye === "tracer" && model.flow && model.flowStep !== null)
-    return dyed ? "context" : "dim";
-  if (model.eye === "radar" || model.sonarActive) {
-    return from?.tone === "focus" || to?.tone === "focus" ? "context" : "dim";
-  }
   if (model.selectedPart && (edge.from === model.selectedPart || edge.to === model.selectedPart)) {
     return "context";
   }
   return "quiet";
 }
 
-/** One level of the map: a frame with its parts and lines. Kept mounted across eye changes. */
+/** One level of the map: a frame with its parts and lines. */
 export const ScopeLayer = memo(function ScopeLayer(props: {
   frame: Frame;
   layout: CachedLayout;
@@ -135,11 +122,6 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
     [graph, select],
   );
 
-  const { passed, current } = useMemo(
-    () => dyedEdges(graph.edges, model.eye === "tracer" ? model.flow : null, model.flowStep),
-    [graph.edges, model.eye, model.flow, model.flowStep],
-  );
-
   const routes = useMemo(() => Object.values(layout.routes), [layout.routes]);
   const part = frame.scope ? index.parts.get(frame.scope) : null;
   const titleWidth = (part?.name.length ?? 0) * 11.4 + 22;
@@ -200,16 +182,14 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
         {graph.edges.map((edge) => {
           const route: Point[] | undefined = layout.routes[edge.key];
           if (!route) return null;
-          const dyed = passed.has(edge.key) || current === edge.key;
           return (
             <EdgeRibbon
               key={edge.key}
               edgeKey={edge.key}
               route={route}
-              tone={edgeTone(edge, model, dyed)}
+              tone={edgeTone(edge, model)}
               dashed={edge.unknown}
               main={edge.connections.some((id) => index.connections.get(id)?.crossRepo)}
-              dye={current === edge.key ? "current" : passed.has(edge.key) ? "passed" : "none"}
               theme={theme}
               layer={layer}
               draw={draw}
@@ -222,13 +202,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
           routes={routes}
           theme={theme}
           fill={frame.scope ? theme.plate : theme.ground}
-          dim={
-            model.hoveredPart !== null ||
-            model.hoveredRepo !== null ||
-            model.sonarActive ||
-            model.eye === "radar" ||
-            (model.eye === "tracer" && model.flowStep !== null)
-          }
+          dim={model.hoveredPart !== null || model.hoveredRepo !== null}
           layer={layer}
           draw={draw}
           order={base + 3}
@@ -267,7 +241,6 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
                 row={row}
                 frameScale={frame.scale}
                 order={base + 2}
-                pingToken={0}
                 onActivate={activateStub}
               />
             );
@@ -286,11 +259,7 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               kind={nodePart.kind}
               tone={visual?.tone ?? "quiet"}
               badge={visual?.badge ?? null}
-              blip={
-                model.eye === "radar" || visual?.blip !== "hollow"
-                  ? (visual?.blip ?? "none")
-                  : "solid"
-              }
+              blip={visual && visual.blip !== "none" ? "solid" : "none"}
               agent={visual?.agent ?? false}
               selected={model.selectedPart === node.part || model.hoveredPart === node.part}
               recede={model.hoveredPart !== null || model.hoveredRepo !== null}
@@ -308,7 +277,6 @@ export const ScopeLayer = memo(function ScopeLayer(props: {
               row={row}
               frameScale={frame.scale}
               order={base + 2}
-              pingToken={active ? model.pingToken : 0}
               onActivate={activate}
               onHover={active ? setHovered : undefined}
             />

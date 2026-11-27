@@ -21,6 +21,8 @@ parts:
     name: Build pipeline
     does: Collects workspace inputs, runs the core, and writes artifacts atomically
     code: ["packages/cli/src/pipeline.ts"]
+    interface:
+      - "runBuild(options) collects repository inputs and returns the graph with its build metadata."
   git-evidence:
     kind: module
     name: Git evidence

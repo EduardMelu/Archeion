@@ -90,7 +90,7 @@ test("zoom and motion meet the frame and input budgets on the reference device",
   expect(environment.visible.nodes).toBeGreaterThanOrEqual(MIN_VISIBLE.nodes);
   expect(environment.visible.edges).toBeGreaterThanOrEqual(MIN_VISIBLE.connections);
 
-  // The repeatable sequence: zoom out and in, wheel zoom, then the flow token, with every
+  // The repeatable sequence: zoom out and in, then wheel zoom, with every
   // animation frame rendering the whole scene, including the bloom pass.
   const frames: number[] = (await page.evaluate(`(async () => {
     const samples = [];
@@ -116,12 +116,6 @@ test("zoom and motion meet the frame and input budgets on the reference device",
         await new Promise(requestAnimationFrame);
       }
     }
-    window.__s().setEye('tracer');
-    window.__s().setFlow('stress-flow');
-    window.__s().goToStep(0);
-    window.__s().setPlaying(true);
-    await wait(6000);
-    window.__s().setPlaying(false);
     running = false;
     return samples;
   })()`)) as number[];
@@ -139,9 +133,7 @@ test("zoom and motion meet the frame and input budgets on the reference device",
   });
 
   // Input to feedback: a real click on the canvas until the frame showing the selection.
-  await measure(
-    `window.__s().setEye('atlas'); window.__s().select(null); new Promise((r) => setTimeout(r, 800))`,
-  );
+  await measure(`window.__s().select(null); new Promise((r) => setTimeout(r, 800))`);
   await measure(`
     window.__latencies = [];
     window.__pending = null;

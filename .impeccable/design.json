@@ -139,51 +139,6 @@
           "oklch(95.00% 0.0791 253.41)"
         ]
       },
-      "eye-tracer": {
-        "role": "primary",
-        "displayName": "Tracer amber",
-        "canonical": "#f5a742",
-        "tonalRamp": [
-          "oklch(15.00% 0.1453 69.34)",
-          "oklch(26.43% 0.1453 69.34)",
-          "oklch(37.86% 0.1453 69.34)",
-          "oklch(49.29% 0.1453 69.34)",
-          "oklch(60.71% 0.1453 69.34)",
-          "oklch(72.14% 0.1453 69.34)",
-          "oklch(83.57% 0.1453 69.34)",
-          "oklch(95.00% 0.1453 69.34)"
-        ]
-      },
-      "eye-radar": {
-        "role": "primary",
-        "displayName": "Radar lavender",
-        "canonical": "#c5a3ff",
-        "tonalRamp": [
-          "oklch(15.00% 0.1323 300.37)",
-          "oklch(26.43% 0.1323 300.37)",
-          "oklch(37.86% 0.1323 300.37)",
-          "oklch(49.29% 0.1323 300.37)",
-          "oklch(60.71% 0.1323 300.37)",
-          "oklch(72.14% 0.1323 300.37)",
-          "oklch(83.57% 0.1323 300.37)",
-          "oklch(95.00% 0.1323 300.37)"
-        ]
-      },
-      "eye-sonar": {
-        "role": "primary",
-        "displayName": "Sonar mint",
-        "canonical": "#54d6a6",
-        "tonalRamp": [
-          "oklch(15.00% 0.1345 165.41)",
-          "oklch(26.43% 0.1345 165.41)",
-          "oklch(37.86% 0.1345 165.41)",
-          "oklch(49.29% 0.1345 165.41)",
-          "oklch(60.71% 0.1345 165.41)",
-          "oklch(72.14% 0.1345 165.41)",
-          "oklch(83.57% 0.1345 165.41)",
-          "oklch(95.00% 0.1345 165.41)"
-        ]
-      },
       "warn": {
         "role": "secondary",
         "displayName": "Warning yellow",
@@ -364,51 +319,6 @@
           "oklch(95.00% 0.1341 254.00)"
         ]
       },
-      "light-eye-tracer": {
-        "role": "primary",
-        "displayName": "Light tracer amber",
-        "canonical": "#8a5200",
-        "tonalRamp": [
-          "oklch(15.00% 0.1095 66.01)",
-          "oklch(26.43% 0.1095 66.01)",
-          "oklch(37.86% 0.1095 66.01)",
-          "oklch(49.29% 0.1095 66.01)",
-          "oklch(60.71% 0.1095 66.01)",
-          "oklch(72.14% 0.1095 66.01)",
-          "oklch(83.57% 0.1095 66.01)",
-          "oklch(95.00% 0.1095 66.01)"
-        ]
-      },
-      "light-eye-radar": {
-        "role": "primary",
-        "displayName": "Light radar lavender",
-        "canonical": "#6b3fc4",
-        "tonalRamp": [
-          "oklch(15.00% 0.1954 293.09)",
-          "oklch(26.43% 0.1954 293.09)",
-          "oklch(37.86% 0.1954 293.09)",
-          "oklch(49.29% 0.1954 293.09)",
-          "oklch(60.71% 0.1954 293.09)",
-          "oklch(72.14% 0.1954 293.09)",
-          "oklch(83.57% 0.1954 293.09)",
-          "oklch(95.00% 0.1954 293.09)"
-        ]
-      },
-      "light-eye-sonar": {
-        "role": "primary",
-        "displayName": "Light sonar mint",
-        "canonical": "#0a6b4f",
-        "tonalRamp": [
-          "oklch(15.00% 0.0937 166.59)",
-          "oklch(26.43% 0.0937 166.59)",
-          "oklch(37.86% 0.0937 166.59)",
-          "oklch(49.29% 0.0937 166.59)",
-          "oklch(60.71% 0.0937 166.59)",
-          "oklch(72.14% 0.0937 166.59)",
-          "oklch(83.57% 0.0937 166.59)",
-          "oklch(95.00% 0.0937 166.59)"
-        ]
-      },
       "light-warn": {
         "role": "secondary",
         "displayName": "Light warning yellow",
@@ -507,29 +417,9 @@
         "purpose": "Prepared route hover and focus transitions."
       },
       {
-        "name": "eye-navigation",
-        "value": "200ms",
-        "purpose": "Eye control background and border transitions."
-      },
-      {
         "name": "scope-flight",
         "value": "720ms",
         "purpose": "Continuous camera flight; cubic ease-in-out; immediate under reduced motion."
-      },
-      {
-        "name": "flow-hop",
-        "value": "1150ms",
-        "purpose": "Visible prepared-flow token travel after camera settlement; skipped under reduced motion."
-      },
-      {
-        "name": "flow-dwell",
-        "value": "850ms",
-        "purpose": "Pause on each prepared-flow step."
-      },
-      {
-        "name": "reduced-flow-dwell",
-        "value": "2000ms",
-        "purpose": "Longer step dwell when reduced motion skips travel."
       },
       {
         "name": "reduced-css",
@@ -559,10 +449,10 @@
   "components": [],
   "narrative": {
     "northStar": "Nothing that hasn't earned its place",
-    "overview": "A working tool first. The world lends only type, palette, density, and one signature move, and never a fake control panel: controls stay ordinary controls. One band of the active eye's colour states the mode, and target-lock brackets appear only on hover or selection. Four instrument details carry the science fiction: corner brackets framing the map, a short mode-colour segment opening each panel, one scan on each mode change, and a real zoom readout.",
+    "overview": "Atlas uses a thin map accent, target-lock brackets, and a zoom readout. Controls remain familiar and detail appears on request.",
     "keyCharacteristics": [
-      "The map fills the window in every eye, and switching eyes never moves it.",
-      "Colour means mode, change, or problem, and nothing else.",
+      "Atlas opens on the full map.",
+      "Colour identifies the map accent, changes, or problems.",
       "Parts are told apart by drawn glyphs. Lines keep their own lanes and show direction.",
       "Words appear on request, beside what they describe."
     ],
@@ -577,18 +467,18 @@
       },
       {
         "name": "The Stable Space Rule",
-        "body": "Switching eyes never changes the camera. A panel floats over the map, and the camera frames the map beside it only because the person asked."
+        "body": "When asked, the camera fits the map beside an open panel."
       }
     ],
     "dos": [
-      "Preserve the camera when switching eyes, and name a change of framing in the code.",
+      "Name a change of framing in the code.",
       "Keep unknowns visible, as a sign, a dashed shape, or a count, however short the copy gets.",
-      "Keep Back, pause, and step reachable beside the map.",
+      "Keep Back reachable beside the map.",
       "Pair every colour with a word, a shape, or a sign."
     ],
     "donts": [
       "Invent telemetry, decorative metrics, ranking scores, or research claims.",
-      "Present prepared flows as observed traffic or connected neighbours as proven impact.",
+      "Present static relationships as observed traffic or connected neighbours as proven impact.",
       "Glow text, flash signals, or add motion at rest.",
       "Imitate a fictional interface's controls, bezels, or artwork, or use franchise names, fonts, or marks.",
       "Bring back chamfered octagons, mesh grids, neon on navy, or colour-coded repositories at rest. Corner brackets belong to the lock and the map frame only.",

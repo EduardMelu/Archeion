@@ -40,7 +40,7 @@ parts:
   viewer:
     kind: app
     name: Viewer
-    does: Loads the generated graph and presents the map through four eyes
+    does: Loads the generated graph and presents the architecture map in Atlas
     tech: React + Three.js
     code: ["packages/viewer/**"]
     rules:

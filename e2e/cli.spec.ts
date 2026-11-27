@@ -39,14 +39,29 @@ const validTrail = {
 };
 
 test.describe("init", () => {
-  test("creates a starter folder that builds, and ignores generated output", () => {
+  test("keeps the viewer and build output local while Git can track the module notes", () => {
     const dir = fresh();
+    execFileSync("git", ["init", "-q", dir]);
+    writeFileSync(path.join(dir, ".gitignore"), "# .archeion/.generated/ is local\n");
     expect(run("init", "-C", dir).status).toBe(0);
-    expect(readFileSync(path.join(dir, ".gitignore"), "utf8")).toContain(".archeion/.generated/");
     const built = run("build", "-C", dir);
     expect(built.status).toBe(0);
     expect(existsSync(path.join(dir, ".archeion/.generated/graph.json"))).toBe(true);
     expect(existsSync(path.join(dir, ".archeion/.generated/build-info.json"))).toBe(true);
+    expect(existsSync(path.join(dir, ".archeion/viewer"))).toBe(false);
+    const trackedCandidates = execFileSync(
+      "git",
+      ["-C", dir, "ls-files", "--others", "--exclude-standard"],
+      { encoding: "utf8" },
+    )
+      .split(/\r?\n/)
+      .filter(Boolean);
+    expect(trackedCandidates).toEqual([".archeion/system.md", ".gitignore"]);
+    expect(
+      execFileSync("git", ["-C", dir, "check-ignore", ".archeion/viewer/index.html"], {
+        encoding: "utf8",
+      }).trim(),
+    ).toBe(".archeion/viewer/index.html");
   });
 
   test("preserves existing knowledge and an existing ignore file", () => {
@@ -55,10 +70,10 @@ test.describe("init", () => {
     writeFileSync(path.join(dir, ".archeion/system.md"), "---\nid: mine\n---\n# Mine\n");
     writeFileSync(path.join(dir, ".gitignore"), "node_modules");
     const result = run("init", "-C", dir);
-    expect(result.stdout).toContain("nothing was changed");
+    expect(result.stdout).toContain("kept its contents");
     expect(readFileSync(path.join(dir, ".archeion/system.md"), "utf8")).toContain("id: mine");
     expect(readFileSync(path.join(dir, ".gitignore"), "utf8")).toBe(
-      "node_modules\n.archeion/.generated/\n",
+      "node_modules\n/.archeion/.generated/\n/.archeion/viewer/\n",
     );
   });
 });
@@ -169,12 +184,11 @@ test.describe("import-trail", () => {
   });
 });
 
-test("this repository's own knowledge is valid, with its own flow fully resolved", () => {
+test("this repository's own module knowledge is valid", () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const result = run("check", "-C", root, "--json");
   expect(result.status).toBe(0);
   const codes = JSON.parse(result.stdout).map((d: { code: string }) => d.code);
-  expect(codes).not.toContain("flow-step-without-link");
   expect(codes).not.toContain("unresolved-ref");
   expect(codes).not.toContain("unknown-connection");
 });

@@ -168,6 +168,13 @@
               "additionalProperties": false
             }
           },
+          "interface": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "rules": {
             "type": "array",
             "items": {
@@ -772,142 +779,6 @@
         "additionalProperties": false
       }
     },
-    "flows": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "does": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "from": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "to": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "verb": {
-                  "type": "string",
-                  "enum": [
-                    "calls",
-                    "reads",
-                    "writes",
-                    "publishes",
-                    "consumes",
-                    "uses"
-                  ]
-                },
-                "caption": {
-                  "type": "string"
-                },
-                "connection": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "gap": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "from",
-                "to",
-                "verb",
-                "caption",
-                "connection",
-                "gap"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "evidence": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "knowledge",
-                    "code",
-                    "contract",
-                    "infrastructure",
-                    "configuration",
-                    "manifest"
-                  ]
-                },
-                "repo": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "file": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "line": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "detail": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "kind",
-                "repo",
-                "file",
-                "line",
-                "detail"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "does",
-          "steps",
-          "evidence"
-        ],
-        "additionalProperties": false
-      }
-    },
     "coverage": {
       "type": "array",
       "items": {
@@ -1428,15 +1299,6 @@
             "items": {
               "type": "object",
               "properties": {
-                "eye": {
-                  "type": "string",
-                  "enum": [
-                    "atlas",
-                    "tracer",
-                    "radar",
-                    "sonar"
-                  ]
-                },
                 "scope": {
                   "type": [
                     "string",
@@ -1444,30 +1306,6 @@
                   ]
                 },
                 "selected": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "flow": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "flowStep": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "query": {
                   "type": [
                     "string",
                     "null"
@@ -1501,12 +1339,8 @@
                 }
               },
               "required": [
-                "eye",
                 "scope",
                 "selected",
-                "flow",
-                "flowStep",
-                "query",
                 "note",
                 "targets"
               ],
@@ -1599,7 +1433,6 @@
     "connections",
     "requests",
     "endpoints",
-    "flows",
     "coverage",
     "comparison",
     "trails",

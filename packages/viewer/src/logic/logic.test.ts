@@ -6,10 +6,8 @@ import { indexGraph, lowestCommonScope, pathTo, scopeGraph, visibleIn } from "./
 import { safeLabel } from "./labels";
 import { type CachedLayout, reconcileLayout } from "./layoutPolicy";
 import { chamferRoute } from "./route";
-import { search } from "./search";
 import { statusSentence } from "./status";
 import { link, part, testGraph } from "./testGraph";
-import { hopView } from "./tracer";
 import { captureTargets, compareTrail } from "./trails";
 
 const index = indexGraph(testGraph());
@@ -73,40 +71,11 @@ describe("what a scope draws", () => {
   });
 });
 
-describe("Sonar", () => {
-  it("ranks by a small documented rule and explains what matched", () => {
-    const results = search(index, "send email");
-    expect(results[0]?.part).toBe("mailer");
-    expect(results[0]?.matched).toEqual(expect.arrayContaining(["does", "reuse"]));
-  });
-
-  it("requires every meaningful word, ignoring plurals and stop words", () => {
-    expect(search(index, "send an emails").map((r) => r.part)).toEqual(["mailer"]);
-    expect(search(index, "send pdf")).toEqual([]);
-    expect(search(index, "   ")).toEqual([]);
-  });
-
-  it("searches technologies and never returns unknown stubs", () => {
-    expect(search(index, "azure sql").map((r) => r.part)).toEqual(["db"]);
-    expect(search(index, "carrier")).toEqual([]);
-  });
-
-  it("is deterministic for equal scores", () => {
-    const a = search(indexGraph(testGraph()), "m");
-    const b = search(indexGraph(testGraph()), "m");
-    expect(a).toEqual(b);
-  });
-});
-
 describe("emphasis", () => {
   it("keeps Atlas undimmed while revealing changes inside collapsed parts", () => {
     const visuals = partVisuals(index, {
-      eye: "atlas",
       scope: null,
       selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
     });
     expect([...visuals.values()].every((v) => v.tone === "quiet")).toBe(true);
     expect(visuals.get("api")?.badge).toBe("2 changed");
@@ -120,12 +89,8 @@ describe("emphasis", () => {
     const edge = scopeGraph(index, null).edges[0];
     if (!edge) throw new Error("The test graph has no root connection.");
     const visuals = partVisuals(index, {
-      eye: "atlas",
       scope: null,
       selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
       hovered: edge.from,
     });
     expect(visuals.get(edge.from)?.tone).toBe("focus");
@@ -142,35 +107,13 @@ describe("emphasis", () => {
     if (unrelated) expect(visuals.get(unrelated.id)?.tone).toBe("dim");
   });
 
-  it("Radar states how much a part grew, and calm Atlas does not", () => {
-    const graph = testGraph();
-    graph.comparison.files = [
-      {
-        repo: "r",
-        path: "src/new/Converter.cs",
-        previousPath: null,
-        status: "added",
-        stage: "committed",
-        parts: ["deep"],
-      },
-    ];
-    const grown = indexGraph(graph);
-    const base = { scope: null, selected: null, matches: [], flowStep: null, flow: null };
-    expect(partVisuals(grown, { ...base, eye: "radar" }).get("deep")?.badge).toBe("+1 file");
-    expect(partVisuals(grown, { ...base, eye: "atlas" }).get("deep")?.badge).toBeNull();
-  });
-
   it("asking about a repository lights only its parts", () => {
     const part = index.graph.parts.find((item) => item.repos.length > 0);
     const repo = part?.repos[0];
     if (!part || !repo) throw new Error("The test graph has no repository part.");
     const visuals = partVisuals(index, {
-      eye: "atlas",
       scope: null,
       selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
       hoveredRepo: repo,
     });
     for (const item of index.graph.parts) {
@@ -182,12 +125,8 @@ describe("emphasis", () => {
     const nested = index.graph.parts.find((part) => part.parent !== null);
     if (!nested?.parent) throw new Error("The test graph has no nested part.");
     const visuals = partVisuals(index, {
-      eye: "atlas",
       scope: null,
       selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
       hovered: nested.id,
     });
     const shown = visibleIn(index, null, nested.id);
@@ -197,147 +136,19 @@ describe("emphasis", () => {
 
   it("focuses only the selected part in Atlas", () => {
     const visuals = partVisuals(index, {
-      eye: "atlas",
       scope: null,
       selected: "api",
-      matches: [],
-      flowStep: null,
-      flow: null,
     });
     expect(visuals.get("api")?.tone).toBe("focus");
     expect(visuals.get("web")?.tone).toBe("quiet");
-  });
-
-  it("R3: a collapsed parent summarises changes and context stays distinct", () => {
-    const visuals = partVisuals(index, {
-      eye: "radar",
-      scope: null,
-      selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
-    });
-    expect(visuals.get("api")?.badge).toBe("2 changed");
-    expect(visuals.get("api")?.tone).toBe("focus");
-    expect(visuals.get("worker")?.badge).toBe("1 changed");
-    expect(visuals.get("web")?.tone).toBe("context");
-    expect(visuals.get("db")?.tone).toBe("context");
-  });
-
-  it("R3: drilling in reaches the changed part, labelled by kind of change", () => {
-    const visuals = partVisuals(index, {
-      eye: "radar",
-      scope: "api",
-      selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
-    });
-    expect(visuals.get("store-client")).toMatchObject({
-      tone: "focus",
-      blip: "hollow",
-      tag: "local",
-    });
-    expect(visuals.get("handler")?.badge).toBe("1 changed");
   });
 
   it("marks an agent trailer distinctly without claiming authorship", () => {
     const visuals = partVisuals(index, {
-      eye: "radar",
       scope: "worker",
       selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
     });
     expect(visuals.get("mailer")).toMatchObject({ agent: true, tag: "new" });
-  });
-
-  it("S1: a collapsed parent summarises matches and everything else dims", () => {
-    const visuals = partVisuals(index, {
-      eye: "sonar",
-      scope: null,
-      selected: null,
-      matches: ["mailer"],
-      flowStep: null,
-      flow: null,
-    });
-    expect(visuals.get("worker")?.badge).toBe("1 match");
-    expect(visuals.get("web")?.tone).toBe("dim");
-  });
-
-  it("dims nothing in Sonar before a search", () => {
-    const visuals = partVisuals(index, {
-      eye: "sonar",
-      scope: null,
-      selected: null,
-      matches: [],
-      flowStep: null,
-      flow: null,
-    });
-    expect(visuals.get("web")?.tone).toBe("quiet");
-  });
-
-  it("reveals connected reusable providers in Sonar without a keyword query", () => {
-    const graph = testGraph();
-    graph.connections.push(link("page-a", "deep", { verb: "uses" }));
-    const visuals = partVisuals(indexGraph(graph), {
-      eye: "sonar",
-      scope: null,
-      selected: "page-a",
-      matches: [],
-      flow: null,
-      flowStep: null,
-    });
-    expect(visuals.get("deep")?.tone).toBe("focus");
-    expect(visuals.get("api")?.badge).toBe("1 reusable");
-    expect(visuals.get("worker")?.tone).toBe("dim");
-  });
-
-  it("keeps Tracer's path lit and dims the rest", () => {
-    const flow = index.graph.flows[0] ?? null;
-    const visuals = partVisuals(index, {
-      eye: "tracer",
-      scope: "api",
-      selected: null,
-      matches: [],
-      flowStep: 1,
-      flow,
-    });
-    expect(visuals.get("handler")?.tone).toBe("focus");
-    expect(visuals.get("store-client")?.tone).toBe("focus");
-    expect(visuals.get("db")?.tone).toBe("dim");
-  });
-
-  it("shows every ambiguous request candidate without choosing a destination", () => {
-    const visuals = partVisuals(index, {
-      eye: "tracer",
-      scope: null,
-      selected: null,
-      matches: [],
-      flow: null,
-      flowStep: null,
-      request: {
-        id: "ambiguous-request",
-        from: "page-a",
-        method: "GET",
-        path: "/api/items",
-        target: "api",
-        resolution: "ambiguous",
-        reason: "Two declared modules match this route.",
-        caller: { kind: "code", repo: "r", file: "page.ts", line: 1, detail: null },
-        routes: [
-          { part: "handler", method: "GET", path: "/items", evidence: [] },
-          { part: "store-client", method: "GET", path: "/items", evidence: [] },
-        ],
-        connection: null,
-      },
-    });
-    expect(visuals.get("handler")?.tone).toBe("focus");
-    expect(visuals.get("store-client")?.tone).toBe("focus");
-    expect(visuals.get("web")?.tone).toBe("focus");
-    expect(visuals.get("api")?.tone).toBe("focus");
-    expect(visuals.get("worker")?.tone).toBe("dim");
   });
 });
 
@@ -375,42 +186,6 @@ describe("triage", () => {
     expect(hidden).toBe(2);
     expect(marks.get("api")?.severity).toBe("error");
     expect(marks.get("y")?.severity).toBe("error");
-  });
-});
-
-describe("Tracer hops", () => {
-  const flow = testGraph().flows[0];
-
-  it("shows each hop at the lowest scope where both ends are visible", () => {
-    const steps = flow?.steps ?? [];
-    expect(hopView(index, steps[0] as never)).toMatchObject({
-      scope: null,
-      from: "web",
-      to: "api",
-    });
-    expect(hopView(index, steps[1] as never)).toMatchObject({
-      scope: "api",
-      from: "handler",
-      to: "store-client",
-    });
-    expect(hopView(index, steps[2] as never)).toMatchObject({ scope: null, from: "api", to: "db" });
-    expect(hopView(index, steps[3] as never)).toMatchObject({
-      scope: "worker",
-      from: "mailer",
-      to: "unknown:carrier",
-    });
-  });
-
-  it("does not throw for a step naming an undeclared part", () => {
-    const step = {
-      from: "page-a",
-      to: "nowhere",
-      verb: "calls",
-      caption: "",
-      connection: null,
-      gap: "x",
-    } as const;
-    expect(hopView(index, step)).toMatchObject({ scope: "web", from: "page-a", to: null });
   });
 });
 
@@ -597,12 +372,8 @@ describe("M1: reopening a trail", () => {
     snapshot: { graphDigest: "d", repos: [{ repo: "r", head: "abc1234567", stateId: "s1" }] },
     steps: [
       {
-        eye: "atlas",
         scope: null,
         selected: null,
-        flow: null,
-        flowStep: null,
-        query: null,
         note: "",
         targets,
       },

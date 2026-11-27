@@ -90,12 +90,6 @@ export function syntheticGraph(): Graph {
     }
   }
 
-  const steps = [
-    ["stress-0-0", "stress-1-0"],
-    ["stress-1-0", "stress-2-0"],
-    ["stress-2-0", "stress-3-0"],
-  ] as const;
-
   return {
     version: GRAPH_VERSION,
     workspace: { id: "synthetic", name: "Synthetic 500 parts" },
@@ -106,22 +100,6 @@ export function syntheticGraph(): Graph {
     connections: connections.sort((a, b) => (a.id < b.id ? -1 : 1)),
     requests: [],
     endpoints: [],
-    flows: [
-      {
-        id: "stress-flow",
-        name: "Stress flow",
-        does: "",
-        evidence: [],
-        steps: steps.map(([from, to], i) => ({
-          from,
-          to,
-          verb: "calls" as const,
-          caption: `Hop ${i + 1}`,
-          connection: `${from}|calls|${to}`,
-          gap: null,
-        })),
-      },
-    ],
     coverage: [],
     comparison: {
       repos: [],

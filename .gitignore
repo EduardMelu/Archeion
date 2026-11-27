@@ -8,6 +8,7 @@ coverage/
 *.tsbuildinfo
 *.tgz
 **/.generated/
+/.archeion/viewer/
 
 # Test output and local captures
 test-results/

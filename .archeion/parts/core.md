@@ -33,8 +33,13 @@ parts:
   assembler:
     kind: module
     name: Assembler
-    does: Resolves identity and per-call HTTP evidence into connections and flows, then validates
+    does: Resolves identity and per-call HTTP evidence into connections and validates the graph
     code: ["packages/core/src/build.ts", "packages/core/src/index.ts"]
+    interface:
+      - "buildGraph(input) returns the architecture graph from supplied workspace inputs."
+    rules:
+      - "Keep ambiguous connection targets visible until the evidence resolves them."
+      - "The CLI supplies file contents and Git facts. The assembler does no filesystem or process I/O."
   comparison:
     kind: module
     name: Comparison

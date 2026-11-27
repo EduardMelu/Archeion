@@ -80,15 +80,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "eye": {
-            "type": "string",
-            "enum": [
-              "atlas",
-              "tracer",
-              "radar",
-              "sonar"
-            ]
-          },
           "scope": {
             "type": [
               "string",
@@ -96,30 +87,6 @@
             ]
           },
           "selected": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "flow": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "flowStep": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "query": {
             "type": [
               "string",
               "null"
@@ -153,12 +120,8 @@
           }
         },
         "required": [
-          "eye",
           "scope",
           "selected",
-          "flow",
-          "flowStep",
-          "query",
           "note",
           "targets"
         ],

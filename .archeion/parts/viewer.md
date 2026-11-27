@@ -18,13 +18,13 @@ parts:
   interaction-state:
     kind: module
     name: Interaction state
-    does: One small store for eye, scope, selection, and playback decisions
+    does: Holds map scope, selection, and other interaction state
     code: ["packages/viewer/src/store.ts"]
     tech: Zustand
   map-logic:
     kind: module
     name: Map logic
-    does: Pure rules for scopes, request tracing, review findings, reuse, trails, and layout continuity
+    does: Indexes graph evidence and computes map scopes, emphasis, and layout continuity
     code: ["packages/viewer/src/logic/**"]
     reuse:
       - Search, evidence-backed insights, emphasis, and containment rules. Reuse them rather than recomputing in a component.
@@ -37,13 +37,13 @@ parts:
   map-scene:
     kind: module
     name: Map scene
-    does: Draws parts, metro lines, cutaways, and flow tokens, on demand only
+    does: Draws parts, metro lines, and cutaways on demand
     code: ["packages/viewer/src/scene/**"]
     tech: Three.js + Fiber
   panels:
     kind: module
     name: Panels
-    does: Request and flow browsing, architecture review, reuse guidance, inspector, outline, and status
+    does: Atlas map controls, inspector, Parts outline, saved views, and status
     code: ["packages/viewer/src/ui/**", "packages/viewer/src/App.tsx", "packages/viewer/src/*.css", "packages/viewer/src/main.tsx"]
   local-cache:
     kind: module

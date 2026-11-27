@@ -1,49 +1,14 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { rearrange } from "../layout/client";
 import { changeTag } from "../logic/emphasis";
 import { visibleIn } from "../logic/graphIndex";
-import { reviewFindings } from "../logic/insights";
-import { activeTrace } from "../logic/requests";
 import { cameraControl } from "../scene/control";
 import { scopeKey, useStore } from "../store";
-import { Fit, KindIcon, Minus, Next, Pause, Play, Plus, Previous, Restart } from "./icons";
-import { TraceModes } from "./Requests";
-import { WarnMark } from "./shared";
+import { Fit, KindIcon, Minus, Plus } from "./icons";
 import s from "./ui.module.css";
 
-/** The size of a change at a glance, the way a diff states it, while the panel stays closed. */
-function DiffStat() {
-  const index = useStore((state) => state.index);
-  const counts = useMemo(() => {
-    const totals = { "+": 0, "-": 0, "~": 0, "?": 0 };
-    if (!index) return totals;
-    for (const { sign } of reviewFindings(index)) {
-      if (sign === "!") totals["?"] += 1;
-      else totals[sign] += 1;
-    }
-    totals["~"] += index.graph.comparison.parts.filter(
-      (change) => change.status !== "added" && index.parts.has(change.part),
-    ).length;
-    return totals;
-  }, [index]);
-  return (
-    <span className={s.diffStat}>
-      {Object.entries(counts).map(([sign, count]) =>
-        count > 0 ? (
-          <span key={sign} data-sign={sign}>
-            {sign}
-            {count}
-          </span>
-        ) : null,
-      )}
-    </span>
-  );
-}
-
-/** Everything needed to move around sits on the map, so nothing has to stand above it. */
-/** One sweep when the map first appears and on each mode change, then stillness. */
+/** One sweep when the map first appears, then stillness. */
 export function Scan() {
-  const eye = useStore((state) => state.eye);
   const [drawn, setDrawn] = useState(cameraControl.drawn);
   useEffect(() => {
     if (drawn) return;
@@ -52,7 +17,7 @@ export function Scan() {
       cameraControl.onDrawn = null;
     };
   }, [drawn]);
-  return drawn ? <div key={eye} className={s.scan} aria-hidden="true" /> : null;
+  return drawn ? <div className={s.scan} aria-hidden="true" /> : null;
 }
 
 export function MapControls() {
@@ -72,30 +37,24 @@ export function MapControls() {
     };
   }, []);
   const railOpen = useStore((state) => state.railOpen);
-  const eye = useStore((state) => state.eye);
   const { goUp, toggleRail } = useStore.getState();
-  const panel = { atlas: "Parts", tracer: "", radar: "Changes", sonar: "Catalog" }[eye];
   return (
     <>
       <div className={s.mapToolsLeft}>
-        {eye === "tracer" ? <TraceModes /> : null}
-        {eye === "tracer" ? null : (
-          <button type="button" className={s.button} aria-pressed={railOpen} onClick={toggleRail}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <path d="M2 3.5h12M5 8h9M5 12.5h9" />
-            </svg>
-            {panel}
-            {eye === "radar" ? <DiffStat /> : null}
-          </button>
-        )}
+        <button type="button" className={s.button} aria-pressed={railOpen} onClick={toggleRail}>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M2 3.5h12M5 8h9M5 12.5h9" />
+          </svg>
+          Parts
+        </button>
         {scope ? (
           <button type="button" className={s.button} onClick={goUp} title="Back one level (Escape)">
             <svg
@@ -154,9 +113,8 @@ export function HoverCard() {
   const index = useStore((state) => state.index);
   const scope = useStore((state) => state.scope);
   const hovered = useStore((state) => state.hovered);
-  const tracing = useStore((state) => state.eye === "tracer" && state.flowStep !== null);
   const part = hovered ? index?.parts.get(hovered) : null;
-  if (!index || !part || tracing) return null;
+  if (!index || !part) return null;
   const change = index.changes.get(part.id);
   const issues = index.diagnostics.get(part.id)?.length ?? 0;
   const facts = [
@@ -313,103 +271,6 @@ export function PlacedNotice() {
       <button type="button" className={s.button} onClick={() => void rearrange(index, scope)}>
         Rearrange
       </button>
-    </div>
-  );
-}
-
-export function TracerCaption() {
-  const index = useStore((state) => state.index);
-  const eye = useStore((state) => state.eye);
-  const flowId = useStore((state) => state.flowId);
-  const requestId = useStore((state) => state.requestId);
-  const flowStep = useStore((state) => state.flowStep);
-  const playing = useStore((state) => state.playing);
-  const { goToStep, setPlaying } = useStore.getState();
-  const toggle = useRef<HTMLButtonElement>(null);
-
-  // Choosing a flow hands focus to playback, so Space pauses it rather than restarting the flow.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a flow is chosen.
-  useEffect(() => {
-    if (!requestId) toggle.current?.focus({ preventScroll: true });
-  }, [flowId, requestId, eye]);
-
-  if (eye !== "tracer" || !index) return null;
-  const flow = activeTrace(index, flowId, requestId);
-  if (!flow) return null;
-  const step = flowStep === null ? null : flow.steps[flowStep];
-  const last = flow.steps.length - 1;
-
-  return (
-    <div className={s.caption} role="group" aria-label="Flow playback">
-      <span className={s.captionStep}>
-        {flowStep === null ? 0 : flowStep + 1}/{flow.steps.length}
-      </span>
-      <div>
-        <p className={s.captionText}>{step?.caption || flow.name}</p>
-        {step?.gap ? (
-          <p className={s.problem} style={{ padding: 0 }}>
-            <WarnMark />
-            <span>{step.gap}</span>
-          </p>
-        ) : null}
-      </div>
-      <div className={s.controls}>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Previous step"
-          title="Previous step (left arrow)"
-          disabled={flowStep === null || flowStep <= 0}
-          onClick={() => {
-            setPlaying(false);
-            goToStep((flowStep ?? 0) - 1);
-          }}
-        >
-          <Previous />
-        </button>
-        <button
-          ref={toggle}
-          type="button"
-          className={s.iconButton}
-          aria-label={playing ? "Pause" : "Play"}
-          title={playing ? "Pause (Space)" : "Play (Space)"}
-          onClick={() => {
-            if (playing) {
-              setPlaying(false);
-            } else {
-              if (flowStep === null || flowStep >= last) goToStep(0);
-              setPlaying(true);
-            }
-          }}
-        >
-          {playing ? <Pause /> : <Play />}
-        </button>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Next step"
-          title="Next step (right arrow)"
-          disabled={flowStep !== null && flowStep >= last}
-          onClick={() => {
-            setPlaying(false);
-            goToStep((flowStep ?? -1) + 1);
-          }}
-        >
-          <Next />
-        </button>
-        <button
-          type="button"
-          className={s.iconButton}
-          aria-label="Restart"
-          title="Restart"
-          onClick={() => {
-            setPlaying(false);
-            goToStep(0);
-          }}
-        >
-          <Restart />
-        </button>
-      </div>
     </div>
   );
 }

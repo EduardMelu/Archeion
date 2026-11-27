@@ -14,6 +14,7 @@ import { Command } from "commander";
 import {
   artifactsDir,
   GENERATED_DIR,
+  LOCAL_VIEWER_DIR,
   runBuild,
   TOOL_VERSION,
   WorkspaceError,
@@ -63,7 +64,7 @@ program
     const root = path.resolve(options.dir);
     const system = path.join(root, ".archeion", "system.md");
     if (existsSync(system)) {
-      console.log(`${system} already exists; nothing was changed.`);
+      console.log(`${system} already exists; kept its contents.`);
     } else {
       await mkdir(path.dirname(system), { recursive: true });
       const id = path
@@ -78,10 +79,14 @@ program
     }
     const ignoreFile = path.join(root, ".gitignore");
     const ignore = await readFile(ignoreFile, "utf8").catch(() => "");
-    if (!ignore.includes(GENERATED_DIR)) {
+    const rules = new Set(ignore.split(/\r?\n/).map((line) => line.trim()));
+    const missing = [GENERATED_DIR, LOCAL_VIEWER_DIR]
+      .filter((dir) => !rules.has(`${dir}/`) && !rules.has(`/${dir}/`))
+      .map((dir) => `/${dir}/`);
+    if (missing.length > 0) {
       await appendFile(
         ignoreFile,
-        `${ignore && !ignore.endsWith("\n") ? "\n" : ""}${GENERATED_DIR}/\n`,
+        `${ignore && !ignore.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
       );
     }
   });

@@ -11,7 +11,6 @@ import {
   type Diagnostic,
   type Evidence,
   type Extractor,
-  type Flow,
   GRAPH_VERSION,
   type Graph,
   graphSchema,
@@ -114,6 +113,7 @@ function fromDeclaration(d: PartDeclaration): MutablePart {
     hasInside: false,
     repos: [d.repo],
     code: d.code.map((glob) => ({ repo: d.repo, glob })),
+    ...(d.interface.length > 0 ? { interface: [...new Set(d.interface)] } : {}),
     // Copies: contributions and prose extend these, and the declaration must stay as written so
     // comparing it with the baseline sees only what its own file changed.
     rules: [...d.rules],
@@ -989,54 +989,6 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
     }
   }
 
-  // --- Flows -----------------------------------------------------------------------------------
-  const flows: Flow[] = [];
-  for (const k of knowledge.values()) {
-    for (const declaration of k.flows) {
-      const flow: Flow = {
-        id: declaration.id,
-        name: declaration.name,
-        does: declaration.does,
-        evidence: [
-          {
-            kind: "knowledge",
-            repo: k.repo,
-            file: declaration.file,
-            line: declaration.line,
-            detail: null,
-          },
-        ],
-        steps: declaration.steps.map((step) => {
-          const connection = connections.get(`${step.from}|${step.verb}|${step.to}`);
-          let gap: string | null = null;
-          if (!parts.has(step.from) || !parts.has(step.to)) {
-            gap = `"${parts.has(step.from) ? step.to : step.from}" is not declared.`;
-          } else if (!connection) {
-            gap = `No connection supports "${step.from} ${step.verb} ${step.to}".`;
-          } else if (connection.resolution === "unknown") {
-            gap = connection.reason;
-          }
-          if (gap) {
-            diagnose("warning", "flow-step-without-link", `Flow "${declaration.id}": ${gap}`, {
-              repo: k.repo,
-              file: declaration.file,
-              line: step.line,
-            });
-          }
-          return {
-            from: step.from,
-            to: step.to,
-            verb: step.verb,
-            caption: step.caption,
-            connection: gap ? null : (connection?.id ?? null),
-            gap,
-          };
-        }),
-      };
-      flows.push(flow);
-    }
-  }
-
   // --- Comparison ------------------------------------------------------------------------------
   const comparison = compareRepos({
     repos,
@@ -1079,6 +1031,7 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
           kind: part.kind,
           does: part.does,
           tech: part.tech,
+          interface: part.interface,
           rules: part.rules,
           reuse: part.reuse,
           resource: part.resource,
@@ -1133,7 +1086,6 @@ export async function buildGraph(input: BuildInput): Promise<Graph> {
     endpoints: [...endpoints.values()]
       .sort((a, b) => compareText(a.id, b.id))
       .map((endpoint) => ({ ...endpoint, evidence: uniqueEvidence(endpoint.evidence) })),
-    flows: flows.sort((a, b) => compareText(a.id, b.id)),
     coverage,
     comparison,
     trails: [...knowledge.values()]

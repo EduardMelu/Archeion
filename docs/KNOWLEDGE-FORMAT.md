@@ -8,7 +8,6 @@ Status: established by the first implementation slices, 2026-11-05. The parser i
 .archeion/
   system.md            this repository's top-level parts and links
   parts/<anything>.md  the inside of a part
-  flows/<anything>.md  prepared flows for Tracer
   trails/<id>.md       reviewed investigations, written by `archeion import-trail`
   workspace.yaml       optional: other repositories to combine
   .generated/          artifacts, never committed
@@ -35,8 +34,10 @@ parts:
 ````
 
 The name defaults from the ID; the parent defaults from the part file containing
-the declaration. Add `reuse`, `rules`, or integration hints only when they explain
-something useful. A file or class does not automatically need its own mapped part.
+the declaration. For a module, use `does` for the responsibility, `interface` for
+the few entry points and obligations a caller needs, and `rules` for important
+logic, invariants, or failure behaviour. These notes describe reviewed code.
+A file or class does not automatically need its own mapped part.
 Resources and shared responsibilities may have no local code glob.
 
 Authors describe intent and ownership. The CLI builds the full graph, including
@@ -74,6 +75,7 @@ parts:
     httpTargets: { "/api": backend }   # URL prefix to the part that serves it
     topics: [order-submitted]          # topics a broker is known to carry
     resource: { type: Microsoft.ServiceBus/namespaces, identifier: acme-bus }
+    interface: ["Optional list of source-backed entry points and caller obligations."]
     reuse: ["When to use this rather than building another."]
     rules: ["A constraint worth knowing."]
 contributes:               # evidence for a part another repository declares
@@ -90,27 +92,13 @@ Link grammar: `<from> <verb> <to> [via <detail>]`, where the verb is `calls`, `r
 `httpTargets` supplies reviewed serving context for supported calls; it does not
 assert that every URL has a matching endpoint. The generated graph preserves
 individual requests separately from aggregate module connections, including the
-caller, route candidates, paired evidence, and resolution. Tracer can browse these
-without an authored flow. See [extraction coverage](EXTRACTION-COVERAGE.md) for
+caller, route candidates, paired evidence, and resolution. See
+[extraction coverage](EXTRACTION-COVERAGE.md) for
 matching rules and unsupported clients or languages.
 
 ## Part files
 
 The frontmatter `id` names the part described, and parts in the file nest under it unless they name another parent. The first paragraph describes the part. `## Rules` and `## Reuse` bullet lists add to the declaration, even when that declaration lives in another repository.
-
-## Flows
-
-```markdown
----
-id: place-order
-name: Customer places an order
----
-# Customer places an order
-
-One line on what this explains.
-```
-
-The block holds `steps:`, one per line: `<from> <verb> <to> | <caption>`. A step that matches no connection stays in the flow as a visible gap, with a `flow-step-without-link` warning.
 
 ## Workspace
 
@@ -129,7 +117,7 @@ Markdown beside `workspace.yaml` is read too, for knowledge no single repository
 
 ## Budgets
 
-Enforced by `archeion check` as errors: 150 lines per knowledge file, 12 parts per map block, 100 characters for `does`, 12 flow steps, and no hidden or bidirectional Unicode.
+Enforced by `archeion check` as errors: 150 lines per knowledge file, 12 parts per map block, 100 characters for `does`, and no hidden or bidirectional Unicode.
 
 These are limits, not authoring targets. Leave unnecessary optional fields absent.
 

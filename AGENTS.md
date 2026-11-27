@@ -45,7 +45,7 @@ Building and exploring a map make no LLM calls and do not build the target proje
   Keep unsupported cases and unavailable Git comparisons explicit.
 - The CLI owns atomic artifact writes and loopback hosting. Do not serve arbitrary
   repository files or add consumer build steps to extraction.
-- The Zustand store holds interaction decisions. Keep camera, token, material, and
+- The Zustand store holds interaction decisions. Keep camera, material, and
   per-frame transform values in scene refs; animate through the Fiber frame loop.
 - Preserve layout continuity, keyboard access, readable evidence, reduced motion,
   and on-demand rendering at rest. Keep bundled fonts and assets local.
@@ -57,9 +57,8 @@ Building and exploring a map make no LLM calls and do not build the target proje
 Read the code a declaration describes. Keep IDs explicit and stable, one declaring
 map block per ID across a workspace, and `code` globs relative to their repository.
 Prefer small system and part files with concrete `does`, `rules`, and `reuse` notes.
-Prepared flows describe an intended path; they are not observed traffic.
 
-`init` only creates a starter `system.md` and adds the generated-output ignore.
+`init` creates a starter `system.md` and adds ignore rules for local output.
 Review and replace its placeholders. Do not commit `.archeion/.generated/` or put
 secrets in knowledge. Run `check`, inspect warnings, and review the map and diff
 before committing. Do not publish or push consumer knowledge without authorization.

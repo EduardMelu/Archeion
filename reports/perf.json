@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-11-08T07:56:20.037Z",
+  "measuredAt": "2026-11-27T12:22:28.509Z",
   "device": {
     "cpu": "13th Gen Intel(R) Core(TM) i7-13800H",
     "memoryGb": 32,
@@ -34,20 +34,20 @@
     "p95InputMs": 100
   },
   "frames": {
-    "samples": 953,
+    "samples": 577,
     "medianMs": 16.7,
-    "p95Ms": 16.7,
-    "maxMs": 16.8
+    "p95Ms": 16.8,
+    "maxMs": 50.1
   },
   "inputToFeedback": {
     "samples": 24,
-    "medianMs": 23.3,
-    "p95Ms": 26.3,
-    "maxMs": 26.8
+    "medianMs": 22.4,
+    "p95Ms": 28.9,
+    "maxMs": 29
   },
   "drawCalls": {
-    "calls": 227,
-    "triangles": 3888
+    "calls": 225,
+    "triangles": 3800
   },
   "passed": true
 }

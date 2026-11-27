@@ -64,6 +64,8 @@ try {
       /^dist\/docs\/KNOWLEDGE-FORMAT\.md$/,
       /^dist\/docs\/EXTRACTION-COVERAGE\.md$/,
       /^dist\/docs\/UPGRADING\.md$/,
+      /^dist\/skills\/archeion-atlas\/SKILL\.md$/,
+      /^dist\/skills\/archeion-onboard\/SKILL\.md$/,
     ];
     for (const pattern of needed)
       assert(
@@ -119,10 +121,6 @@ try {
     const guide = readFileSync(path.join(installed, "dist/docs/AGENT-ONBOARDING.md"), "utf8");
     assert(guide.includes("archeion"), "The agent onboarding guide is empty or unrelated.");
     const readme = readFileSync(path.join(installed, "dist/README.md"), "utf8");
-    assert(
-      readme.includes("raw.githubusercontent.com"),
-      "The packaged README artwork has no upstream source.",
-    );
     for (const [, target] of readme.matchAll(/\]\(([^)]+)\)/g)) {
       if (/^(?:https?:|#)/.test(target)) continue;
       assert(

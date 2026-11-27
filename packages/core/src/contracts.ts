@@ -64,6 +64,7 @@ export const partSchema = z.strictObject({
   hasInside: z.boolean(),
   repos: z.array(text),
   code: z.array(z.strictObject({ repo: text, glob: text })),
+  interface: z.array(text).optional(),
   rules: z.array(z.string()),
   reuse: z.array(z.string()),
   topics: z.array(z.string()),
@@ -113,23 +114,6 @@ export const httpRequestSchema = z.strictObject({
   caller: evidenceSchema,
   routes: z.array(httpRouteSchema),
   connection: text.nullable(),
-});
-
-export const flowStepSchema = z.strictObject({
-  from: text,
-  to: text,
-  verb: verbSchema,
-  caption: z.string(),
-  connection: text.nullable(),
-  gap: z.string().nullable(),
-});
-
-export const flowSchema = z.strictObject({
-  id: text,
-  name: text,
-  does: z.string(),
-  steps: z.array(flowStepSchema),
-  evidence: z.array(evidenceSchema),
 });
 
 export const extractorSchema = z.enum([
@@ -229,15 +213,10 @@ export const comparisonSchema = z.strictObject({
   removedParts: z.array(removedPartSchema),
 });
 
-export const eyeSchema = z.enum(["atlas", "tracer", "radar", "sonar"]);
-
-export const trailStepSchema = z.strictObject({
-  eye: eyeSchema,
+// Keep old saved map positions when importing steps with retired presentation fields.
+export const trailStepSchema = z.object({
   scope: z.string().nullable(),
   selected: z.string().nullable(),
-  flow: z.string().nullable(),
-  flowStep: z.number().int().nullable(),
-  query: z.string().nullable(),
   note: z.string(),
   targets: z.array(z.strictObject({ part: text, fingerprint: z.string().nullable() })),
 });
@@ -276,7 +255,6 @@ export const graphSchema = z.strictObject({
   connections: z.array(connectionSchema),
   requests: z.array(httpRequestSchema).default([]),
   endpoints: z.array(httpEndpointSchema).default([]),
-  flows: z.array(flowSchema),
   coverage: z.array(coverageSchema),
   comparison: comparisonSchema,
   trails: z.array(trailSchema),
@@ -304,8 +282,6 @@ export type Connection = z.infer<typeof connectionSchema>;
 export type HttpRoute = z.infer<typeof httpRouteSchema>;
 export type HttpEndpoint = z.infer<typeof httpEndpointSchema>;
 export type HttpRequest = z.infer<typeof httpRequestSchema>;
-export type Flow = z.infer<typeof flowSchema>;
-export type FlowStep = z.infer<typeof flowStepSchema>;
 export type Extractor = z.infer<typeof extractorSchema>;
 export type Coverage = z.infer<typeof coverageSchema>;
 export type Repo = z.infer<typeof repoSchema>;
@@ -316,7 +292,6 @@ export type DependencyChange = z.infer<typeof dependencyChangeSchema>;
 export type PartChange = z.infer<typeof partChangeSchema>;
 export type RemovedPart = z.infer<typeof removedPartSchema>;
 export type Comparison = z.infer<typeof comparisonSchema>;
-export type Eye = z.infer<typeof eyeSchema>;
 export type Trail = z.infer<typeof trailSchema>;
 export type TrailStep = z.infer<typeof trailStepSchema>;
 export type Diagnostic = z.infer<typeof diagnosticSchema>;

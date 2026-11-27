@@ -1,4 +1,4 @@
-// Layout per scope, reused across eye changes and repeat visits. A cached scope only grows through
+// Layout per scope, reused across repeat visits. A cached scope only grows through
 // the continuity policy; ELK runs again only on first sight or an explicit rearrangement.
 import { cacheDelete, cacheGet, cachePut } from "../data/idb";
 import { type GraphIndex, type ScopeGraph, scopeGraph } from "../logic/graphIndex";

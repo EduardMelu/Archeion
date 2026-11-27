@@ -9,7 +9,7 @@ import { collectGitFacts } from "../src/git";
 import { runBuild } from "../src/pipeline";
 
 const fixture = new URL("../../../test/fixtures/platform/shop-web/", import.meta.url);
-const scratch = mkdtempSync(path.join(tmpdir(), "archeion-radar-"));
+const scratch = mkdtempSync(path.join(tmpdir(), "archeion-comparison-"));
 let repo: string;
 let counter = 0;
 

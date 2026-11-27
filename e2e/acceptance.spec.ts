@@ -115,14 +115,10 @@ test.describe("O1: the tool's own map", () => {
   });
 });
 
-test("every shader compiles and every eye draws without a console error", async ({ page }) => {
+test("Atlas draws with both themes and without a console error", async ({ page }) => {
   const problems = await ready(page);
   await clickPart(page, "orders-service");
   await settled(page);
-  for (const key of ["2", "3", "4", "1"]) {
-    await page.keyboard.press(key);
-    await page.waitForTimeout(250);
-  }
   await openOption(page, "Use the light theme");
   await page.waitForTimeout(250);
   expect(problems).toEqual([]);
@@ -306,51 +302,25 @@ test.describe("A3: internals without losing context", () => {
     expect(outlineStyle).toBe("solid");
     await page.keyboard.press("Enter");
     await expect(crumbs(page)).toContainText("Orders service");
-    await page.keyboard.press("3");
-    await expect(page.getByRole("button", { name: /Radar/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await page.keyboard.press("1");
     await page.keyboard.press("Escape");
     await expect(crumbs(page).getByRole("button", { name: "Orders service" })).toHaveCount(0);
   });
 
-  test("four eyes have distinct palettes while keeping the same map pose", async ({ page }) => {
-    await ready(page);
-    await settled(page);
-    const before = await page.evaluate(() => ({
-      camera: window.__archeion.camera(),
-      at: window.__archeion.screenOf("order-bus"),
-    }));
-    const accents: string[] = [];
-    for (const [key, eye, color] of [
-      ["1", "atlas", "#9ac1f0"],
-      ["2", "tracer", "#f5a742"],
-      ["3", "radar", "#c5a3ff"],
-      ["4", "sonar", "#54d6a6"],
-    ] as const) {
+  test("Atlas is the only viewer, including when pressing the former shortcuts", async ({
+    page,
+  }) => {
+    await ready(page, PLATFORM, false);
+    await expect(page.locator("header").getByText("Atlas", { exact: true })).toBeVisible();
+    await expect(page.locator("header").getByRole("group", { name: "Eyes" })).toHaveCount(0);
+
+    for (const key of ["1", "2", "3", "4", "/"]) {
       await page.keyboard.press(key);
-      await page.waitForTimeout(150);
-      await expect(page.locator("html")).toHaveAttribute("data-eye", eye);
-      const accent = await page
-        .locator("html")
-        .evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim());
-      expect(accent).toBe(color);
-      accents.push(accent);
-      expect(
-        await page.evaluate(() => ({
-          camera: window.__archeion.camera(),
-          at: window.__archeion.screenOf("order-bus"),
-        })),
-      ).toEqual(before);
+      await expect(page.getByRole("button", { name: "Parts", exact: true })).toBeVisible();
     }
-    expect(new Set(accents).size).toBe(4);
-    const after = await page.evaluate(() => ({
-      camera: window.__archeion.camera(),
-      at: window.__archeion.screenOf("order-bus"),
-    }));
-    expect(after).toEqual(before);
+    await expect(outline(page)).toHaveCount(0);
+
+    await clickPart(page, "orders-service");
+    await expect(inspector(page).getByRole("heading", { name: "Orders service" })).toBeVisible();
   });
 
   test("nothing moves at rest: no frames are requested", async ({ page }) => {
@@ -401,74 +371,8 @@ test.describe("E1: incomplete evidence", () => {
   });
 });
 
-test.describe("T1: following a prepared flow", () => {
-  test("plays hop by hop across scopes, pauses, steps, and keeps its gap visible", async ({
-    page,
-  }) => {
-    const problems = await ready(page);
-    await page.keyboard.press("2");
-    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
-    await page.getByRole("button", { name: /Customer places an order/ }).click();
-    const playback = page.getByRole("group", { name: "Flow playback" });
-    await expect(playback.getByText("The checkout page submits the order")).toBeVisible();
-    await expect(playback).toContainText("1/10");
-
-    // Choosing a flow hands focus to playback, so Space pauses it.
-    await expect(playback.getByRole("button", { name: "Pause" })).toBeFocused();
-    await page.keyboard.press(" ");
-    await expect(playback.getByRole("button", { name: "Play" })).toBeVisible();
-    const paused = await playback.textContent();
-    await page.waitForTimeout(1800);
-    expect(await playback.textContent()).toBe(paused);
-
-    // The list steps aside for playback, and comes back with its steps on request.
-    const routes = page.getByRole("region", { name: "Flow routes" });
-    await expect(routes).toHaveCount(0);
-    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
-    await expect(routes.getByText("Prepared architecture flow · not live traffic")).toBeVisible();
-
-    // Next moves one hop; a hop inside one project plays at that project's scope.
-    await page.keyboard.press("ArrowRight");
-    await expect(playback).toContainText("The API asks for payment");
-    await expect(crumbs(page)).toContainText("Orders service");
-
-    // The inspector follows the hop, so its evidence is in view.
-    await expect(page.getByRole("region", { name: "Connection" }).getByText("uses")).toBeVisible();
-
-    // A hop across projects plays at the level where both ends show.
-    await page.getByRole("button", { name: /The event goes onto the shared bus/ }).click();
-    await expect(crumbs(page).getByRole("button", { name: "Orders service" })).toHaveCount(0);
-    await openEvidence(page);
-    await expect(
-      page
-        .getByRole("region", { name: "Connection" })
-        .getByText("backend:src/Fixture.Backend/Events/OrderEvents.cs:5"),
-    ).toBeVisible();
-
-    // A broken step remains visible.
-    await page.getByRole("button", { name: /Booking with the carrier/ }).click();
-    await expect(playback.getByRole("img", { name: "Warning" })).toBeVisible();
-    await expect(playback).toContainText("not declared");
-
-    // Restart and finish.
-    await playback.getByRole("button", { name: "Restart" }).click();
-    await expect(playback).toContainText("1/10");
-    expect(problems).toEqual([]);
-  });
-
-  test("auto-plays and stops at the end", async ({ page }) => {
-    await ready(page);
-    await page.keyboard.press("2");
-    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
-    await page.getByRole("button", { name: /Customer downloads an invoice/ }).click();
-    const playback = page.getByRole("group", { name: "Flow playback" });
-    await expect(playback).toContainText("3/3", { timeout: 20_000 });
-    await expect(playback.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("reduced motion keeps the same information and jumps instead of flying", async ({
-    page,
-  }) => {
+test.describe("Map navigation", () => {
+  test("reduced motion opens a part immediately", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await ready(page);
     const start = await page.evaluate(() => window.__archeion.camera());
@@ -478,37 +382,6 @@ test.describe("T1: following a prepared flow", () => {
     expect(end.zoom).toBeGreaterThan(start.zoom);
     await page.waitForTimeout(250);
     expect(await page.evaluate(() => window.__archeion.camera())).toEqual(end);
-
-    await page.keyboard.press("2");
-    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
-    await page.getByRole("button", { name: /Customer places an order/ }).click();
-    await expect(page.getByRole("group", { name: "Flow playback" })).toContainText(
-      "The checkout page submits the order",
-    );
-  });
-});
-
-test.describe("R1, R2, R3: Radar", () => {
-  test("shows committed and labelled local work against each displayed baseline", async ({
-    page,
-  }) => {
-    await ready(page);
-    await page.keyboard.press("3");
-    const panel = page.getByRole("region", { name: "Changes" });
-
-    await panel.getByText("Comparison details", { exact: true }).click();
-    await expect(panel.getByText("Where this branch split from main").first()).toBeVisible();
-    await expect(panel.getByText(/On main: local edits only/)).toBeVisible();
-
-    const row = (name: string) => panel.getByRole("button", { name: new RegExp(`^${name}`) });
-    await expect(row("Checkout")).toContainText("local");
-    await expect(row("Email notifications")).toContainText("local");
-    await expect(row("New mapped responsibility: Refunds")).toContainText("+");
-    await expect(row("Storefront")).toContainText("agent");
-    await expect(panel.getByText("@emotion/react", { exact: true })).toBeVisible();
-    await expect(panel.getByText("styled-components", { exact: true })).toBeVisible();
-    await expect(panel.getByText("backend:tools-note.md", { exact: true }).last()).toBeVisible();
-    await expect(page.getByText(/6 changed/)).toBeVisible();
   });
 
   test("a change inside a collapsed part is summarised, and drilling in reaches it", async ({
@@ -519,134 +392,18 @@ test.describe("R1, R2, R3: Radar", () => {
     await expect(row).toContainText("2 changed");
     await clickPart(page, "orders-service");
     await expect(outline(page).getByRole("button", { name: /^Refunds/ })).toContainText("new");
-    await page.keyboard.press("3");
     await clickPart(page, "refunds");
-    await expect(
-      inspector(page).getByText("src/Fixture.Backend/Refunds/RefundsClient.cs").first(),
-    ).toBeVisible();
-  });
-
-  test("a removed part stays inspectable, and connected context is labelled honestly", async ({
-    page,
-  }) => {
-    await ready(page);
-    await page.keyboard.press("3");
-    await page.getByRole("button", { name: "Responsibility removed: Legacy export" }).click();
-    await expect(inspector(page).getByText(/no place on the current map/)).toBeVisible();
-    await page.getByText("Comparison details", { exact: true }).click();
-    await expect(page.getByText(/not proven impact/)).toBeVisible();
-  });
-
-  test("another reference can be chosen, and a missing one is reported", async ({ page }) => {
-    await ready(page);
-    await page.keyboard.press("3");
-    const panel = page.getByRole("region", { name: "Changes" });
-    await panel.getByText("Comparison details", { exact: true }).click();
-    await panel.getByText("Compare with another reference").click();
-    const field = panel.getByRole("textbox", {
-      name: "Another Git reference for fulfilment-worker",
-    });
-
-    await field.fill("no-such-reference");
-    await field.press("Enter");
-    const partial = panel.getByRole("status");
-    await expect(partial.getByRole("heading", { name: "Partial change comparison" })).toBeVisible();
-    await expect(partial).toContainText("Compared 2 of 3 repositories");
-    await expect(partial.getByText(/Reference "no-such-reference" does not exist/)).toBeVisible();
-
-    await field.fill("HEAD");
-    await field.press("Enter");
-    await expect(panel.getByText("Chosen reference HEAD")).toBeVisible();
-  });
-});
-
-test.describe("S1: finding what already exists", () => {
-  test("browses reusable capabilities, repositories, and resources without typing", async ({
-    page,
-  }) => {
-    await ready(page);
-    await page.keyboard.press("4");
-    const panel = page.getByRole("region", { name: "Capability catalog" });
-    const categories = panel.getByRole("group", { name: "Capability categories" });
-    const repositories = panel.getByRole("group", { name: "Repositories", exact: true });
-    await expect(page.getByLabel("Filter by keyword")).toHaveValue("");
-    await categories.getByRole("button", { name: "Reusable", exact: true }).click();
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Email notifications/ })).toBeVisible();
-
-    await panel.getByText("Filter by repository or topic", { exact: true }).click();
-    await repositories.getByRole("button", { name: "Test backend", exact: true }).click();
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Email notifications/ })).toHaveCount(0);
-    await repositories.getByRole("button", { name: "Test backend", exact: true }).click();
-
-    await categories.getByRole("button", { name: "Resources", exact: true }).click();
-    await expect(panel.getByRole("button", { name: /Order bus/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Orders database/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toHaveCount(0);
-    await panel.getByRole("button", { name: /Order bus/ }).click();
-    await expect(inspector(page).getByRole("heading", { name: "Order bus" })).toBeVisible();
-    await expect(inspector(page).getByText("Azure resource", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Filter by keyword")).toHaveValue("");
-  });
-
-  test("finds a capability inside a collapsed part, with reuse and evidence", async ({ page }) => {
-    const problems = await ready(page);
-    await page.keyboard.press("/");
-    await expect(page.getByLabel("Filter by keyword")).toBeFocused();
-    await page.keyboard.type("render pdf");
-    await page.keyboard.press("Enter");
-
-    const panel = page.getByRole("region", { name: "Capability catalog" });
-    await expect(panel.getByRole("heading", { name: "1 part", exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toHaveAttribute(
-      "title",
-      /Call InvoicePdfRenderer/,
-    );
-
-    // Following the summary inward from the map.
-    await page.keyboard.press("Escape");
-    await clickPart(page, "customer-comms");
-    await clickPart(page, "invoice-pdf");
-    await expect(inspector(page).getByText(/Call InvoicePdfRenderer/)).toBeVisible();
     await openEvidence(page);
-    await expect(inspector(page).getByText(/InvoicePdfRenderer\.cs/)).toBeVisible();
-    expect(problems).toEqual([]);
-  });
-
-  test("an empty result explains itself and does not claim absence", async ({ page }) => {
-    await ready(page);
-    await page.keyboard.press("4");
-    const panel = page.getByRole("region", { name: "Capability catalog" });
-    await page.getByLabel("Filter by keyword").fill("quantum teleportation");
-    await expect(panel.getByText("No documented match.")).toBeVisible();
-    await panel.getByRole("button", { name: "Clear filters" }).click();
-    await expect(page.getByLabel("Filter by keyword")).toHaveValue("");
-    await expect(panel.getByRole("button", { name: /Invoice PDF rendering/ })).toBeVisible();
-  });
-
-  test("the query can change while moving around, and the map stays stable", async ({ page }) => {
-    await ready(page);
-    await page.keyboard.press("4");
-    const before = await page.evaluate(() => window.__archeion.screenOf("order-bus"));
-    await page.getByLabel("Filter by keyword").fill("email");
     await expect(
-      page
-        .getByRole("region", { name: "Capability catalog" })
-        .getByRole("button", { name: /Email notifications/ }),
+      inspector(page).getByText("backend:src/Fixture.Backend/Refunds/RefundsClient.cs", {
+        exact: true,
+      }),
     ).toBeVisible();
-    await page.getByLabel("Filter by keyword").fill("database");
-    await expect(
-      page
-        .getByRole("region", { name: "Capability catalog" })
-        .getByRole("button", { name: /Orders database/ }),
-    ).toBeVisible();
-    expect(await page.evaluate(() => window.__archeion.screenOf("order-bus"))).toEqual(before);
   });
 });
 
 test.describe("O2: exploration stays local", () => {
-  test("zoom, eyes, search, and playback make no request beyond loopback", async ({ page }) => {
+  test("map navigation and evidence make no request beyond loopback", async ({ page }) => {
     const external: string[] = [];
     page.on("request", (request) => {
       const url = new URL(request.url());
@@ -659,16 +416,10 @@ test.describe("O2: exploration stays local", () => {
     });
     await ready(page);
     await clickPart(page, "orders-service");
+    await openEvidence(page);
     await page.keyboard.press("Escape");
-    await page.keyboard.press("2");
-    await page.getByRole("button", { name: "Prepared flows", exact: true }).click();
-    await page.getByRole("button", { name: /Customer downloads an invoice/ }).click();
-    await page.waitForTimeout(800);
-    await page.keyboard.press("3");
-    await page.keyboard.press("4");
-    await page.getByRole("button", { name: "Catalog", exact: true }).click();
-    await page.getByLabel("Filter by keyword").fill("send email");
-    await page.waitForTimeout(300);
+    await page.keyboard.press("+");
+    await settled(page);
     expect(external).toEqual([]);
   });
 
@@ -715,9 +466,7 @@ test.describe("M1: saved investigations", () => {
     await outline(page).getByRole("button", { name: "Payments client" }).click();
     await page.getByLabel("Note for this view").fill("Payment goes out through here.");
     await page.getByRole("button", { name: "Add this view" }).click();
-    await expect(
-      page.getByRole("button", { name: /Payments client.*tracer|Payments client/ }).last(),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /Payments client/ }).last()).toBeVisible();
 
     // A draft survives a reload through IndexedDB.
     await page.reload();
@@ -773,7 +522,7 @@ test.describe("M1: saved investigations", () => {
     await expect(page.getByText("local work differs")).toBeVisible();
 
     // Reopening a view restores it.
-    await page.getByRole("button", { name: /^Payments client\s*atlas/ }).click();
+    await page.getByRole("button", { name: /^Payments client\s*Payment goes out/ }).click();
     await expect(crumbs(page)).toContainText("Orders service");
     await expect(inspector(page).getByRole("heading", { name: "Payments client" })).toBeVisible();
   });
@@ -1009,7 +758,7 @@ test.describe("Light theme and visual checks", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
-    await expect(page.getByRole("button", { name: /Radar/ })).toBeVisible();
+    await expect(page.locator("header").getByText("Atlas", { exact: true })).toBeVisible();
     await outline(page).getByRole("button", { name: "Order bus" }).click();
     await expect(inspector(page).getByRole("heading", { name: "Order bus" })).toBeVisible();
     // Panels keep real height when the page scrolls instead of dividing a fixed one.

@@ -169,17 +169,6 @@ describe("E1: incomplete evidence", () => {
   });
 });
 
-describe("T1 inputs: prepared flows", () => {
-  it("resolves steps to connections and keeps unresolved steps as gaps", () => {
-    const flow = graph.flows.find((f) => f.id === "place-order");
-    expect(flow?.steps.length).toBe(10);
-    expect(flow?.steps[0]?.connection).toBe("checkout|calls|orders-endpoints");
-    const gaps = flow?.steps.filter((s) => s.gap) ?? [];
-    expect(gaps.map((s) => s.to)).toEqual(["carrier-api"]);
-    expect(graph.diagnostics.some((d) => d.code === "flow-step-without-link")).toBe(true);
-  });
-});
-
 describe("K1 and reproducibility", () => {
   it("builds without Git, marking the comparison unavailable rather than unchanged", () => {
     const row = graph.comparison.repos.find((r) => r.repo === "shop-web");

@@ -13,7 +13,7 @@ import { safeLabel } from "../logic/labels";
 import type { NodeBox } from "../logic/layoutPolicy";
 import { cameraControl } from "./control";
 import { applyPartTheme, partMaterial, setColor } from "./materials";
-import { approach, arrival, frameDelta, motion, revealOf } from "./motion";
+import { approach, revealOf } from "./motion";
 import type { SceneTheme } from "./theme";
 
 export const FONTS = { heading: antonio600, label: sans500, body: sans400, mono: mono400 };
@@ -139,14 +139,12 @@ export interface PartBoxProps {
   /** The scale of this scope's frame in world space, for the label floor. */
   frameScale: number;
   order: number;
-  pingToken: number;
   onActivate: (id: string) => void;
   onHover?: (id: string | null) => void;
 }
 
 export const PartBox = memo(function PartBox(props: PartBoxProps) {
-  const { box, theme, tone, layer, reveal, row, order, stub, selected, pingToken, frameScale } =
-    props;
+  const { box, theme, tone, layer, reveal, row, order, stub, selected, frameScale } = props;
   const invalidate = useThree((state) => state.invalidate);
   const material = useMemo(() => partMaterial(layer), [layer]);
   useEffect(() => () => material.dispose(), [material]);
@@ -162,14 +160,10 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     focus: tone === "focus" ? 1 : 0,
     context: tone === "context" ? 1 : 0,
     selected: selected ? 1 : 0,
-    ping: 0,
     nameAlpha: nameAlphaTarget,
     detailAlpha: detailAlphaTarget,
     strength: -1,
   });
-  // Only arrivals after this part mounted ring it.
-  const seenArrival = useRef(arrival.seq);
-
   useLayoutEffect(() => {
     applyPartTheme(material, theme);
     if (props.resource) {
@@ -187,7 +181,6 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       props.blip === "solid" ? 1 : props.blip === "hollow" ? 2 : 0;
     (u.uFillAlpha as { value: number }).value = stub ? 0 : props.extractedOnly ? 0.55 : 1;
     (u.uShadow as { value: number }).value = stub ? 0 : theme.shadow;
-    (u.uBeacon as { value: number }).value = stub ? 0 : 1;
     invalidate();
   }, [
     material,
@@ -210,15 +203,6 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: tone and selected are wake-up triggers.
   useEffect(() => invalidate(), [tone, selected, invalidate]);
 
-  // Only a new search pings, not a later tone change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tone is deliberately read at ping time.
-  useEffect(() => {
-    if (pingToken > 0 && tone === "focus" && !motion.reduced) {
-      current.current.ping = 0.001;
-      invalidate();
-    }
-  }, [pingToken, invalidate]);
-
   useFrame((state, delta) => {
     // Re-fit labels once the camera lands, not during a flight.
     if (!cameraControl.moving()) {
@@ -227,10 +211,6 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
     }
 
     const c = current.current;
-    if (arrival.seq !== seenArrival.current) {
-      seenArrival.current = arrival.seq;
-      if (arrival.node === props.id && !stub && !motion.reduced) c.ping = 0.001;
-    }
     const shown = revealOf(reveal.value, row);
     // A part catches the light as it forms, then settles to neutral.
     const forming = shown < 1 ? 2.4 * shown * (1 - shown) : 0;
@@ -257,17 +237,11 @@ export const PartBox = memo(function PartBox(props: PartBoxProps) {
       c.selected !== chosen ||
       nameAlpha !== nameAlphaTarget ||
       detailAlpha !== detailAlphaTarget ||
-      c.ping > 0 ||
       shown < 1;
     (u.uAlpha as { value: number }).value = c.alpha * shown;
     (u.uFocus as { value: number }).value = Math.max(c.focus, forming);
     (u.uContext as { value: number }).value = c.context;
     (u.uSelected as { value: number }).value = c.selected;
-    if (c.ping > 0) {
-      c.ping += frameDelta(delta) / 0.85;
-      if (c.ping >= 1) c.ping = 0;
-      (u.uPing as { value: number }).value = c.ping;
-    }
     if (textChanged) {
       texts.current.forEach((text, i) => {
         if (text) text.fillOpacity = (i === 1 ? detailAlpha : nameAlpha) * strength;

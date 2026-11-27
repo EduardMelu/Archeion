@@ -1,6 +1,6 @@
 # Build and runtime design
 
-The TypeScript core, CLI, and viewer implement the [product requirements](SPEC.md). Package manifests and the lockfile record the selected stack; local verification and measured results are in the [verification report](../reports/ACCEPTANCE.md).
+The TypeScript core, CLI, and viewer implement the [product requirements](SPEC.md). Package manifests and the lockfile record the selected stack; verification commands are in the [verification report](../reports/ACCEPTANCE.md).
 
 ## Modules and interfaces
 
@@ -10,7 +10,7 @@ Keep TypeScript core and CLI packages plus one viewer in npm workspaces, with on
 | --- | --- | --- |
 | Core | Knowledge/source parsing, supported extraction, resolution, validation, comparison, graph assembly | Supplied contents/facts and snapshot inputs produce a graph, diagnostics, and extraction coverage. |
 | CLI | Filesystem/Git access, commands, input collection, artifact writing, local hosting | Commands select workspace/comparison and produce artifacts plus actionable diagnostics. |
-| Viewer | Artifact loading/validation, layout, rendering, eyes, evidence, investigation state | It consumes the generated contract; it does not discover architecture through live LLM calls. |
+| Viewer | Artifact loading/validation, layout, rendering, evidence, investigation state | It consumes the generated contract; it does not discover architecture through live LLM calls. |
 
 Core parsers accept supplied content. The CLI owns disk/process I/O. Keep parser implementation internal rather than creating a plugin system. Use explicit data inputs/results; add interfaces/projects only when a real variation or independent use requires them.
 
@@ -20,7 +20,7 @@ Shared Zod 4 schemas own graph/trail wire shapes, validation, and inferred TypeS
 
 Keep the shared contracts entry browser-compatible, with no Node, filesystem, parser, or server imports. Use JSON-representable Zod wire schemas. Contract fixtures cover required fields, nullability, enum strings, versioning, unknown fields, and JSON Schema export. Detect exported-schema drift in CI.
 
-The viewer validates each artifact once when loading. Core validation additionally handles references, identity, budgets, contradictory evidence, and flow consistency; a shape schema cannot establish those facts.
+The viewer validates each artifact once when loading. Core validation additionally handles references, identity, budgets, and contradictory evidence.
 
 ## Generated artifacts and reproducibility
 
@@ -45,7 +45,7 @@ HTTP linking needs target context as well as method/path. Event linking needs a 
 
 ## Knowledge and extraction coverage
 
-Retain the proposed .archeion structure of small system/part Markdown descriptions, flows, and later trails, with structured YAML metadata/map blocks. unified/remark-parse plus remark-frontmatter handle structure and positions; yaml handles metadata. Core validates authored rules and references.
+Retain the proposed .archeion structure of small system/part Markdown descriptions and saved investigations, with structured YAML metadata/map blocks. unified/remark-parse plus remark-frontmatter handle structure and positions; yaml handles metadata. Core validates authored rules and references.
 
 Initial discovered coverage is explicit:
 
@@ -68,11 +68,11 @@ Working-state identity comes from relevant content, not just HEAD or a dirty boo
 
 ## Scene, layout, and motion
 
-Use an orthographic 2.5D camera. React/DOM owns search, eye/playback controls, and evidence. One Zustand store holds interaction decisions; camera/token/material values stay outside reactive frame-rate updates.
+Use an orthographic 2.5D camera. React/DOM owns navigation, map controls, and evidence. One Zustand store holds interaction decisions; camera/material values stay outside reactive frame-rate updates.
 
-ELK runs in a dedicated worker. Cache each scope's layout and reuse it across eye changes and repeat visits. Place new parts into available space or new groups without freely rearranging unchanged parts. If constraints cannot be satisfied, expose explicit rearrangement. A continuity fixture must prove the policy.
+ELK runs in a dedicated worker. Cache each scope's layout and reuse it across repeat visits. Place new parts into available space or new groups without freely rearranging unchanged parts. If constraints cannot be satisfied, expose explicit rearrangement. A continuity fixture must prove the policy.
 
-Animate camera, paths, and flow tokens through the Fiber frame loop using elapsed-time deltas. Reuse geometry/materials and preserve scene objects across eye changes. Render on demand at rest, requesting frames until active transitions finish.
+Animate the camera and opening scopes through the Fiber frame loop using elapsed-time deltas. Reuse geometry/materials and preserve scene objects during navigation. Render on demand at rest, requesting frames until active transitions finish.
 
 Drei supplies crisp local-font labels. Selective bloom emphasises active paths/focus rather than text. Use CSS Modules/custom properties and standard controls around the canvas. WebGL2 is the initial renderer; WebGPU/effect compatibility is a later measured change.
 

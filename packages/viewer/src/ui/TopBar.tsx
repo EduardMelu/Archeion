@@ -1,59 +1,7 @@
-import type { Eye } from "@archeion/core/contracts";
 import { pathTo } from "../logic/graphIndex";
 import { cameraControl } from "../scene/control";
 import { useStore } from "../store";
 import s from "./ui.module.css";
-
-export const EYES: { id: Eye; label: string; question: string }[] = [
-  { id: "atlas", label: "Atlas", question: "How does the system fit together?" },
-  { id: "tracer", label: "Tracer", question: "Follow a request from start to finish." },
-  { id: "radar", label: "Radar", question: "What changed, and what is connected to it?" },
-  { id: "sonar", label: "Sonar", question: "Find what the system already knows how to do." },
-];
-
-function EyeIcon({ eye }: { eye: Eye }) {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 32 32"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      aria-hidden="true"
-    >
-      {eye === "atlas" ? (
-        <>
-          <path d="M16 6v8M9 23l7-9 7 9M9 23h14" />
-          <circle cx="16" cy="8" r="2.5" />
-          <circle cx="9" cy="23" r="2.5" />
-          <circle cx="23" cy="23" r="2.5" />
-        </>
-      ) : null}
-      {eye === "tracer" ? (
-        <>
-          <path d="M8 21h5a4 4 0 0 0 0-8h6a4 4 0 0 0 4-4" />
-          <circle cx="8" cy="21" r="2" fill="currentColor" />
-          <path d="m20 10 3-2 1 4" />
-        </>
-      ) : null}
-      {eye === "radar" ? (
-        <>
-          <circle cx="16" cy="16" r="8" />
-          <path d="M16 16V4M16 16l10 7" />
-          <circle cx="11" cy="20" r="2" fill="currentColor" />
-        </>
-      ) : null}
-      {eye === "sonar" ? (
-        <>
-          <circle cx="16" cy="16" r="8" />
-          <circle cx="16" cy="16" r="3" />
-          <path d="M3 16h5M24 16h5M16 3v5M16 24v5" />
-        </>
-      ) : null}
-    </svg>
-  );
-}
 
 export function TopBar({
   onWorkspace,
@@ -64,10 +12,9 @@ export function TopBar({
 }) {
   const index = useStore((state) => state.index);
   const scope = useStore((state) => state.scope);
-  const eye = useStore((state) => state.eye);
   const theme = useStore((state) => state.theme);
   const left = useStore((state) => state.left);
-  const { setEye, setScope, toggleTheme, setLeft, select } = useStore.getState();
+  const { setScope, toggleTheme, setLeft, select } = useStore.getState();
   if (!index) return null;
   const path = scope ? pathTo(index, scope) : [];
   return (
@@ -120,25 +67,7 @@ export function TopBar({
           ))}
         </ol>
       </nav>
-      <div className={s.eyes} role="group" aria-label="Eyes">
-        {EYES.map((item, i) => (
-          <button
-            key={item.id}
-            type="button"
-            className={s.eye}
-            data-eye={item.id}
-            aria-pressed={eye === item.id && left === "eye"}
-            title={`${item.question} (${i + 1})`}
-            onClick={() => setEye(item.id)}
-          >
-            <EyeIcon eye={item.id} />
-            <strong>{item.label}</strong>
-            <span className={s.eyeKey} aria-hidden="true">
-              {i + 1}
-            </span>
-          </button>
-        ))}
-      </div>
+      <span className={s.atlas}>Atlas</span>
       <div className={s.tools}>
         <details className={s.moreMenu}>
           <summary aria-label="More options" title="More options">
@@ -163,7 +92,7 @@ export function TopBar({
               className={s.row}
               aria-label="Saved investigations"
               aria-pressed={left === "trails"}
-              onClick={() => setLeft(left === "trails" ? "eye" : "trails")}
+              onClick={() => setLeft(left === "trails" ? "parts" : "trails")}
             >
               Saved views
             </button>

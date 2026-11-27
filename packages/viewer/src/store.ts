@@ -1,20 +1,16 @@
 // Interaction decisions only. Camera, token, and material values stay in the scene's refs.
-import type { BuildInfo, Eye, Graph, Trail } from "@archeion/core/contracts";
+import type { BuildInfo, Graph, Trail } from "@archeion/core/contracts";
 import { create } from "zustand";
 import { type GraphIndex, indexGraph, pathTo } from "./logic/graphIndex";
 import type { CachedLayout } from "./logic/layoutPolicy";
-import { activeTrace, requestScope } from "./logic/requests";
-import { hopView } from "./logic/tracer";
 
 export type Selection =
   | { type: "part"; id: string }
   | { type: "edge"; key: string; connections: string[] }
-  | { type: "removed"; id: string }
-  | { type: "request"; id: string }
   | null;
 
 export type Theme = "dark" | "light";
-export type LeftPanel = "eye" | "trails";
+export type LeftPanel = "parts" | "trails";
 
 function storedTheme(): Theme {
   try {
@@ -32,7 +28,6 @@ interface State {
   layouts: Record<string, CachedLayout>;
   newlyPlaced: Record<string, string[]>;
 
-  eye: Eye;
   scope: string | null;
   selection: Selection;
   theme: Theme;
@@ -40,16 +35,6 @@ interface State {
   railOpen: boolean;
   hovered: string | null;
   hoveredRepo: string | null;
-  query: string;
-  matches: string[];
-  flowId: string | null;
-  requestId: string | null;
-  tracerMode: "requests" | "flows";
-  requestView: "connections" | "architecture";
-  traceRun: number;
-  flowStep: number | null;
-  playing: boolean;
-  pingToken: number;
   activeTrail: Trail | null;
   announcement: string;
 
@@ -57,19 +42,11 @@ interface State {
   setBuildInfo: (info: BuildInfo) => void;
   setLoadError: (message: string | null) => void;
   setLayout: (scopeKey: string, layout: CachedLayout, placed: string[]) => void;
-  setEye: (eye: Eye) => void;
   setScope: (scope: string | null) => void;
   open: (id: string) => void;
   reveal: (id: string) => void;
   goUp: () => void;
   select: (selection: Selection) => void;
-  setSonar: (query: string, matches: string[], ping: boolean) => void;
-  setFlow: (flowId: string | null) => void;
-  setRequest: (requestId: string) => void;
-  setTracerMode: (mode: "requests" | "flows") => void;
-  setRequestView: (view: "connections" | "architecture") => void;
-  goToStep: (step: number) => void;
-  setPlaying: (playing: boolean) => void;
   toggleTheme: () => void;
   setLeft: (left: LeftPanel) => void;
   toggleRail: () => void;
@@ -90,24 +67,13 @@ export const useStore = create<State>((set, get) => ({
   layouts: {},
   newlyPlaced: {},
 
-  eye: "atlas",
   scope: null,
   selection: null,
   theme: storedTheme(),
-  left: "eye",
+  left: "parts",
   railOpen: false,
   hovered: null,
   hoveredRepo: null,
-  query: "",
-  matches: [],
-  flowId: null,
-  requestId: null,
-  tracerMode: "requests",
-  requestView: "connections",
-  traceRun: 0,
-  flowStep: null,
-  playing: false,
-  pingToken: 0,
   activeTrail: null,
   announcement: "",
 
@@ -122,26 +88,13 @@ export const useStore = create<State>((set, get) => ({
         state.selection?.type === "part" && !index.parts.has(state.selection.id)
           ? null
           : state.selection;
-      const flowId =
-        state.flowId && graph.flows.some((f) => f.id === state.flowId) ? state.flowId : null;
-      const requestId =
-        state.requestId && graph.requests.some((request) => request.id === state.requestId)
-          ? state.requestId
-          : null;
-      const flow = activeTrace(index, flowId, requestId);
-      const flowStep =
-        state.flowStep !== null && flow?.steps[state.flowStep] ? state.flowStep : null;
       return {
         index,
         digest,
         buildInfo,
         loadError: null,
         scope,
-        selection: selection?.type === "request" && selection.id !== requestId ? null : selection,
-        flowId,
-        requestId,
-        flowStep,
-        playing: flowStep !== null && state.playing,
+        selection,
       };
     }),
   setBuildInfo: (buildInfo) => set({ buildInfo }),
@@ -152,9 +105,6 @@ export const useStore = create<State>((set, get) => ({
       newlyPlaced: { ...state.newlyPlaced, [scopeKey]: placed },
     })),
 
-  setEye: (eye) => {
-    set({ eye, left: "eye", playing: false, announcement: `${eye} eye` });
-  },
   setScope: (scope) => set({ scope, hovered: null }),
   open: (id) => {
     const { index } = get();
@@ -192,84 +142,7 @@ export const useStore = create<State>((set, get) => ({
       announcement: `Back to ${nameOf(index, parent)}`,
     });
   },
-  select: (selection) =>
-    set((state) =>
-      selection === null && state.requestId
-        ? { selection, requestId: null, flowStep: null, playing: false }
-        : { selection },
-    ),
-  setSonar: (query, matches, ping) =>
-    set((state) => ({ query, matches, pingToken: ping ? state.pingToken + 1 : state.pingToken })),
-  setFlow: (flowId) =>
-    set((state) => {
-      if (!flowId) return { flowId: null, flowStep: null, playing: false };
-      return {
-        flowId,
-        requestId: null,
-        tracerMode: "flows",
-        flowStep: null,
-        playing: false,
-        scope: state.scope,
-        selection: null,
-      };
-    }),
-  setTracerMode: (tracerMode) => {
-    if (get().tracerMode === tracerMode) return;
-    set({
-      tracerMode,
-      // Flows are chosen from the panel, so asking for them has to reveal it.
-      railOpen: tracerMode === "flows" || get().railOpen,
-      flowId: null,
-      requestId: null,
-      flowStep: null,
-      playing: false,
-      selection: null,
-    });
-  },
-  setRequest: (requestId) => {
-    const { index, traceRun } = get();
-    const request = index?.graph.requests.find((item) => item.id === requestId);
-    if (!index || !request) return;
-    const flow = activeTrace(index, null, requestId);
-    set({
-      eye: "tracer",
-      left: "eye",
-      tracerMode: "requests",
-      requestView: "connections",
-      requestId,
-      flowId: null,
-      flowStep: flow ? 0 : null,
-      playing: false,
-      traceRun: traceRun + 1,
-      scope: requestScope(index, request),
-      selection: { type: "request", id: requestId },
-      announcement: `${request.method} ${request.path}. ${request.resolution.replace("-", " ")}${request.reason ? `. ${request.reason}` : ""}`,
-    });
-  },
-  goToStep: (step) => {
-    const { index, flowId, requestId, traceRun } = get();
-    const flow = index ? activeTrace(index, flowId, requestId) : null;
-    const hop = flow?.steps[step];
-    if (!index || !flow || !hop) return;
-    const view = hopView(index, hop);
-    set({
-      flowStep: step,
-      traceRun: traceRun + 1,
-      scope: view.scope,
-      // The inspector follows the hop, so the connection's evidence is always in view.
-      selection: requestId
-        ? { type: "request", id: requestId }
-        : hop.connection
-          ? { type: "edge", key: hop.connection, connections: [hop.connection] }
-          : null,
-      announcement: `Step ${step + 1} of ${flow.steps.length}: ${hop.caption}${hop.gap ? `. Gap: ${hop.gap}` : ""}`,
-    });
-  },
-  setPlaying: (playing) => {
-    const { index, flowId, requestId } = get();
-    set({ playing: playing && Boolean(index && activeTrace(index, flowId, requestId)) });
-  },
-  setRequestView: (requestView) => set({ requestView }),
+  select: (selection) => set({ selection }),
   toggleTheme: () => {
     const theme: Theme = get().theme === "dark" ? "light" : "dark";
     try {

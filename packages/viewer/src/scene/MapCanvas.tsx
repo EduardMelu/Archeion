@@ -1,31 +1,16 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Color, type Group, HalfFloatType, type OrthographicCamera } from "three";
+import { HalfFloatType, type OrthographicCamera } from "three";
 import { partVisuals, triage } from "../logic/emphasis";
-import { computeFrames, type Frame, fitZoom, type Rect, worldBox } from "../logic/frames";
+import { computeFrames, type Frame, fitZoom, worldBox } from "../logic/frames";
 import { type GraphIndex, scopeGraph, visibleIn } from "../logic/graphIndex";
-import type { Point } from "../logic/layoutPolicy";
-import { activeTrace } from "../logic/requests";
-import { chamferRoute, pointAlong, routeLength } from "../logic/route";
-import { dyedEdges, hopView } from "../logic/tracer";
 import { scopeKey, scopePath, useStore } from "../store";
 import { cameraControl } from "./control";
-import { toWorld } from "./Edges";
-import {
-  arrival,
-  debugEnabled,
-  easeFlight,
-  easeTravel,
-  frameDelta,
-  motion,
-  QUALITY_LEVELS,
-  tokenState,
-  useQuality,
-} from "./motion";
+import { debugEnabled, easeFlight, frameDelta, motion, QUALITY_LEVELS, useQuality } from "./motion";
 import { FONTS, Label } from "./Parts";
 import { type SceneModel, ScopeLayer } from "./ScopeLayer";
-import { sceneTheme } from "./theme";
+import { THEMES } from "./theme";
 
 // An open panel takes this much of the map's left side, so the fit frames what stays visible.
 const PANEL_INSET = 320;
@@ -33,14 +18,6 @@ const ROOT_MARGIN = 1.1;
 const SCOPE_MARGIN = 1.12;
 const MIN_READABLE_SCALE = 0.5;
 const FLIGHT_SECONDS = 0.72;
-// A pulse crosses the screen at a steady speed, within these bounds.
-const HOP_SECONDS = 1.15;
-const SHORTEST_HOP_SECONDS = 0.5;
-const PULSE_PIXELS_PER_SECOND = 520;
-const DWELL_SECONDS = 0.85;
-const REDUCED_DWELL_SECONDS = 2;
-// The light behind a token cools over this long once it lands.
-const COOL_SECONDS = 0.5;
 
 function useActiveFrames(index: GraphIndex | null, scope: string | null) {
   const layouts = useStore((s) => s.layouts);
@@ -263,166 +240,10 @@ function CameraRig() {
   return null;
 }
 
-/** Hop-by-hop playback. Prepared explanation only: nothing here implies observed traffic. */
-function FlowRunner({ frames }: { frames: Frame[] }) {
-  const invalidate = useThree((s) => s.invalidate);
-  const flowId = useStore((s) => s.flowId);
-  const requestId = useStore((s) => s.requestId);
-  const traceRun = useStore((s) => s.traceRun);
-  const flowStep = useStore((s) => s.flowStep);
-  const playing = useStore((s) => s.playing);
-  const eye = useStore((s) => s.eye);
-  const index = useStore((s) => s.index);
-  const layouts = useStore((s) => s.layouts);
-  const theme = sceneTheme(
-    useStore((s) => s.theme),
-    eye,
-  );
-  const tokenMesh = useRef<Group>(null);
-  const run = useRef({
-    step: null as number | null,
-    flowId: null as string | null,
-    traceRun: -1,
-    phase: "idle" as "idle" | "wait" | "travel" | "dwell",
-    t: 0,
-    cool: 0,
-    seconds: HOP_SECONDS,
-  });
-
-  const flow = useMemo(
-    () => (index ? activeTrace(index, flowId, requestId) : null),
-    [index, flowId, requestId],
-  );
-  const tokenColor = useMemo(() => new Color(theme.accent).multiplyScalar(theme.glow), [theme]);
-  // The head is the brightest point of the pulse; in the dark theme it blooms.
-  const headColor = useMemo(() => tokenColor.clone().multiplyScalar(1.7), [tokenColor]);
-
-  const hop = useMemo(() => {
-    if (!index || !flow || flowStep === null) return null;
-    const step = flow.steps[flowStep];
-    if (!step) return null;
-    const view = hopView(index, step);
-    const frame = frames.find((f) => f.scope === view.scope);
-    const layout = layouts[scopeKey(view.scope)];
-    if (!frame || !layout) return null;
-    const { current } = dyedEdges(scopeGraph(index, view.scope).edges, flow, flowStep);
-    const route = current ? layout.routes[current] : null;
-    if (!route) return { edge: null, route: null, frame, to: null };
-    return { edge: current, route: chamferRoute(toWorld(route), 18), frame, to: view.to };
-  }, [index, flow, flowStep, frames, layouts]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: these are the wake-up triggers.
-  useEffect(() => invalidate(), [flowStep, playing, hop, eye, traceRun, invalidate]);
-
-  useFrame((state, delta) => {
-    const r = run.current;
-    const store = useStore.getState();
-    const mesh = tokenMesh.current;
-    if (flowStep !== r.step || (flow?.id ?? null) !== r.flowId || traceRun !== r.traceRun) {
-      r.step = flowStep;
-      r.flowId = flow?.id ?? null;
-      r.traceRun = traceRun;
-      r.phase = !flow || flowStep === null ? "idle" : "wait";
-      r.t = 0;
-      tokenState.edge = hop?.edge ?? null;
-      tokenState.progress = 0;
-      tokenState.visible = false;
-      tokenState.pulse = 0;
-    }
-    if (r.phase === "wait" && !cameraControl.moving()) {
-      r.phase = "travel";
-      r.t = 0;
-      tokenState.edge = hop?.edge ?? null;
-      const pixels = hop?.route ? routeLength(hop.route) * hop.frame.scale * state.camera.zoom : 0;
-      r.seconds = Math.min(
-        HOP_SECONDS,
-        Math.max(SHORTEST_HOP_SECONDS, pixels / PULSE_PIXELS_PER_SECOND),
-      );
-    }
-    if (r.phase === "travel") {
-      r.t = motion.reduced || !hop?.route ? 1 : Math.min(1, r.t + frameDelta(delta) / r.seconds);
-      tokenState.progress = easeTravel(r.t);
-      tokenState.visible = Boolean(hop?.route);
-      tokenState.pulse = hop?.route && !motion.reduced ? 1 : 0;
-      if (r.t >= 1) {
-        r.phase = "dwell";
-        r.t = 0;
-        r.cool = 0;
-        // The receiving part rings once.
-        if (hop?.to) {
-          arrival.node = hop.to;
-          arrival.seq += 1;
-        }
-      }
-    } else if (r.phase === "dwell") {
-      r.cool += frameDelta(delta);
-      tokenState.pulse = Math.max(0, Math.min(tokenState.pulse, 1 - r.cool / COOL_SECONDS));
-    }
-    if (r.phase === "dwell" && store.playing) {
-      r.t += frameDelta(delta);
-      const dwell = motion.reduced ? REDUCED_DWELL_SECONDS : DWELL_SECONDS;
-      if (r.t >= dwell && flow && flowStep !== null) {
-        if (flowStep < flow.steps.length - 1) store.goToStep(flowStep + 1);
-        else store.setPlaying(false);
-      }
-    }
-    if (mesh) {
-      mesh.visible = eye === "tracer" && tokenState.visible && Boolean(hop?.route);
-      if (hop?.route && mesh.visible) {
-        const [x, y] = pointAlong(hop.route as Point[], tokenState.progress);
-        mesh.position.set(
-          hop.frame.ox + x * hop.frame.scale,
-          hop.frame.oy + y * hop.frame.scale,
-          0,
-        );
-        // The travelling signal stays legible in nested modules and on an overview.
-        mesh.scale.setScalar(1 / state.camera.zoom);
-      }
-    }
-    if (
-      r.phase === "wait" ||
-      r.phase === "travel" ||
-      (r.phase === "dwell" && (store.playing || tokenState.pulse > 0))
-    )
-      invalidate();
-  });
-
-  return (
-    <group ref={tokenMesh} visible={false}>
-      <mesh renderOrder={9001} raycast={() => null}>
-        <circleGeometry args={[4.5, 24]} />
-        <meshBasicMaterial
-          color={headColor}
-          depthTest={false}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh renderOrder={9000} raycast={() => null}>
-        <ringGeometry args={[7, 11, 32]} />
-        <meshBasicMaterial
-          color={tokenColor}
-          transparent
-          opacity={0.34}
-          depthTest={false}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
 function Scene() {
   const index = useStore((s) => s.index);
   const scope = useStore((s) => s.scope);
-  const eye = useStore((s) => s.eye);
   const selection = useStore((s) => s.selection);
-  const matches = useStore((s) => s.matches);
-  const flowId = useStore((s) => s.flowId);
-  const requestId = useStore((s) => s.requestId);
-  const flowStep = useStore((s) => s.flowStep);
-  const pingToken = useStore((s) => s.pingToken);
   const hovered = useStore((s) => s.hovered);
   const hoveredRepo = useStore((s) => s.hoveredRepo);
   const themeName = useStore((s) => s.theme);
@@ -448,63 +269,19 @@ function Scene() {
 
   const model = useMemo<SceneModel | null>(() => {
     if (!index) return null;
-    const flow = eye === "tracer" ? activeTrace(index, flowId, requestId) : null;
-    const request =
-      eye === "tracer"
-        ? (index.graph.requests.find((item) => item.id === requestId) ?? null)
-        : null;
     const selectedPart = selection?.type === "part" ? selection.id : null;
-    const visible = (index.children.get(scope) ?? []).map((p) => p.id);
-    const selectedConnections = new Set(
-      selection?.type === "edge"
-        ? selection.connections
-        : request?.connection
-          ? [request.connection]
-          : [],
-    );
-    // A running trace owns the map's emphasis; hovering must not interrupt what it explains.
-    const traced = flow !== null && flowStep !== null;
-    const hoverTarget = traced ? null : hovered;
-    const repoTarget = traced ? null : hoveredRepo;
+    const visible = (index.children.get(scope) ?? []).map((part) => part.id);
     return {
       index,
-      visuals: partVisuals(index, {
-        eye,
-        scope,
-        selected: selectedPart,
-        matches,
-        flow,
-        flowStep,
-        request,
-        hovered: hoverTarget,
-        hoveredRepo: repoTarget,
-      }),
+      visuals: partVisuals(index, { scope, selected: selectedPart, hovered, hoveredRepo }),
       marks: triage(index, visible).marks,
       selectedPart,
-      hoveredPart: hoverTarget ? (visibleIn(index, scope, hoverTarget) ?? hoverTarget) : null,
-      hoveredRepo: repoTarget,
-      selectedConnections,
-      flow,
-      flowStep,
-      theme: sceneTheme(themeName, eye),
-      eye,
-      pingToken,
-      sonarActive: eye === "sonar" && matches.length > 0,
+      hoveredPart: hovered ? (visibleIn(index, scope, hovered) ?? hovered) : null,
+      hoveredRepo,
+      selectedConnections: new Set(selection?.type === "edge" ? selection.connections : []),
+      theme: THEMES[themeName],
     };
-  }, [
-    index,
-    eye,
-    scope,
-    selection,
-    matches,
-    flowId,
-    requestId,
-    flowStep,
-    pingToken,
-    themeName,
-    hovered,
-    hoveredRepo,
-  ]);
+  }, [index, scope, selection, themeName, hovered, hoveredRepo]);
 
   const invalidate = useThree((s) => s.invalidate);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw whenever the model changes.
@@ -515,7 +292,6 @@ function Scene() {
   return (
     <>
       <CameraRig />
-      <FlowRunner frames={frames} />
       {frames.map((frame) => {
         const layout = layouts[scopeKey(frame.scope)];
         if (!layout) return null;
@@ -548,7 +324,6 @@ function Scene() {
           />
         );
       })}
-      <GapMark frames={frames} />
       {/* An opened scope can use fonts the platform map never drew, such as its title and stubs.
           Loading every map font up front keeps the first opened scope from waiting mid-flight. */}
       <Suspense fallback={null}>
@@ -557,58 +332,6 @@ function Scene() {
         ))}
       </Suspense>
     </>
-  );
-}
-
-/** An unresolved Tracer step stays visible: a diamond at the break, never a silent skip. */
-function GapMark({ frames }: { frames: Frame[] }) {
-  const index = useStore((s) => s.index);
-  const eye = useStore((s) => s.eye);
-  const flowId = useStore((s) => s.flowId);
-  const flowStep = useStore((s) => s.flowStep);
-  const layouts = useStore((s) => s.layouts);
-  const theme = sceneTheme(
-    useStore((s) => s.theme),
-    eye,
-  );
-
-  const placement = useMemo(() => {
-    if (!index || eye !== "tracer" || flowStep === null) return null;
-    const step = index.graph.flows.find((f) => f.id === flowId)?.steps[flowStep];
-    if (!step?.gap) return null;
-    const view = hopView(index, step);
-    const frame = frames.find((f) => f.scope === view.scope);
-    const layout = layouts[scopeKey(view.scope)];
-    if (!frame || !layout) return null;
-    const known = view.from ?? view.to;
-    const box = known ? layout.nodes[known] : null;
-    if (!box) return null;
-    const rect: Rect = worldBox(frame, box);
-    return {
-      x: rect.cx + (view.from ? rect.w / 2 + 16 : -rect.w / 2 - 16),
-      y: rect.cy,
-      scale: frame.scale,
-    };
-  }, [index, eye, flowId, flowStep, frames, layouts]);
-
-  if (!placement) return null;
-  return (
-    <mesh
-      position={[placement.x, placement.y, 0]}
-      rotation={[0, 0, Math.PI / 4]}
-      scale={placement.scale}
-      renderOrder={9000}
-      raycast={() => null}
-    >
-      <planeGeometry args={[12, 12]} />
-      <meshBasicMaterial
-        color={theme.warn}
-        transparent
-        depthTest={false}
-        depthWrite={false}
-        toneMapped={false}
-      />
-    </mesh>
   );
 }
 
@@ -635,10 +358,7 @@ function Effects() {
 }
 
 function ThemeBackground() {
-  const theme = sceneTheme(
-    useStore((s) => s.theme),
-    useStore((s) => s.eye),
-  );
+  const theme = THEMES[useStore((s) => s.theme)];
   const invalidate = useThree((s) => s.invalidate);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw when the theme changes.
   useEffect(() => invalidate(), [theme, invalidate]);

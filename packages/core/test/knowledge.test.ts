@@ -94,25 +94,6 @@ describe("reading knowledge", () => {
     ]);
   });
 
-  it("reports unknown flow fields instead of dropping steps written under a typo", () => {
-    const k = parseKnowledge("r", [
-      {
-        path: ".archeion/flows/f.md",
-        content:
-          "---\nid: f\nname: F\n---\n```archeion\nsteps: []\nstepz:\n  - a uses b | Use B\n```\n",
-      },
-    ]);
-    expect(k.flows).toEqual([]);
-    expect(k.diagnostics).toEqual([
-      expect.objectContaining({
-        code: "invalid-flow",
-        file: ".archeion/flows/f.md",
-        line: 6,
-        message: expect.stringContaining("stepz"),
-      }),
-    ]);
-  });
-
   it("rejects an explicitly unsupported knowledge version", () => {
     const k = parseKnowledge("r", [system("parts: {}", "archeion: 2\nid: r\nname: R")]);
     expect(k.diagnostics).toEqual([
@@ -122,40 +103,6 @@ describe("reading knowledge", () => {
         line: 1,
         message: expect.stringContaining("archeion"),
       }),
-    ]);
-  });
-
-  it("rejects extra flow blocks rather than ignoring part of the prepared journey", () => {
-    const k = parseKnowledge("r", [
-      {
-        path: ".archeion/flows/f.md",
-        content:
-          "---\nid: f\nname: F\n---\n```archeion\nsteps: []\n```\n\n```archeion\nsteps:\n  - a uses b | Use B\n```\n",
-      },
-    ]);
-    expect(k.flows).toEqual([]);
-    expect(k.diagnostics).toEqual([
-      expect.objectContaining({ code: "invalid-flow", file: ".archeion/flows/f.md", line: 1 }),
-    ]);
-  });
-
-  it.each([
-    ["null root", "null"],
-    ["scalar root", "a journey"],
-    ["list root", "- a calls b"],
-    ["scalar steps", "steps: a calls b"],
-    ["missing steps", "{}"],
-    ["broken YAML", "steps: [unterminated"],
-  ])("reports malformed flow %s without throwing", (_name, block) => {
-    const k = parseKnowledge("r", [
-      {
-        path: ".archeion/flows/f.md",
-        content: `---\nid: f\nname: F\n---\n\`\`\`archeion\n${block}\n\`\`\`\n`,
-      },
-    ]);
-    expect(k.flows).toEqual([]);
-    expect(k.diagnostics).toEqual([
-      expect.objectContaining({ code: "invalid-flow", file: ".archeion/flows/f.md", line: 6 }),
     ]);
   });
 
@@ -187,20 +134,6 @@ describe("budgets", () => {
     expect(codes).toContain("budget-lines");
     expect(codes).toContain("hidden-unicode");
   });
-
-  it("enforces flow length and step grammar", () => {
-    const steps = Array.from({ length: 13 }, () => "  - a calls b | Hop").join("\n");
-    const k = parseKnowledge("r", [
-      {
-        path: ".archeion/flows/f.md",
-        content: `---\nid: f\nname: F\n---\n# F\n\n\`\`\`archeion\nsteps:\n${steps}\n  - nonsense\n\`\`\`\n`,
-      },
-    ]);
-    const codes = k.diagnostics.map((d) => d.code);
-    expect(codes).toContain("budget-steps");
-    expect(codes).toContain("invalid-flow-step");
-    expect(k.flows[0]?.steps).toHaveLength(13);
-  });
 });
 
 describe("trail round trip", () => {
@@ -214,12 +147,8 @@ describe("trail round trip", () => {
     snapshot: { graphDigest: "abc", repos: [{ repo: "r", head: "123", stateId: "456" }] },
     steps: [
       {
-        eye: "tracer",
         scope: "orders",
         selected: "payments",
-        flow: "place-order",
-        flowStep: 2,
-        query: null,
         note: "Starts here: multiple lines\nare preserved.",
         targets: [{ part: "payments", fingerprint: "fff" }],
       },

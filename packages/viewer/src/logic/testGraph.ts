@@ -85,48 +85,6 @@ export function testGraph(overrides: Partial<Graph> = {}): Graph {
     ],
     requests: [],
     endpoints: [],
-    flows: [
-      {
-        id: "f",
-        name: "Flow",
-        does: "",
-        evidence: [],
-        steps: [
-          {
-            from: "page-a",
-            to: "handler",
-            verb: "calls",
-            caption: "One",
-            connection: "page-a|calls|handler",
-            gap: null,
-          },
-          {
-            from: "handler",
-            to: "store-client",
-            verb: "uses",
-            caption: "Two",
-            connection: "handler|uses|store-client",
-            gap: null,
-          },
-          {
-            from: "store-client",
-            to: "db",
-            verb: "writes",
-            caption: "Three",
-            connection: "store-client|writes|db",
-            gap: null,
-          },
-          {
-            from: "mailer",
-            to: "unknown:carrier",
-            verb: "calls",
-            caption: "Four",
-            connection: null,
-            gap: "Not declared.",
-          },
-        ],
-      },
-    ],
     coverage: [],
     comparison: {
       repos: [

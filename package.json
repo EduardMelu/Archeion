@@ -1,6 +1,6 @@
 {
   "name": "archeion-workspace",
-  "description": "Explore architecture, prepared flows, changes, and reusable capabilities across repositories.",
+  "description": "Explore architecture modules and their connections across repositories.",
   "license": "MIT",
   "repository": {
     "type": "git",

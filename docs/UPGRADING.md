@@ -40,7 +40,7 @@ old artifact pair for rollback rather than mixing versions.
    node path/to/tools/cli-0.2.0/node_modules/archeion/dist/cli.js view -C path/to/workspace --out path/to/candidate --no-build --no-open --port 4176
    ```
 
-5. Compare responsibilities, connections, prepared flows, and diagnostics with the
+5. Compare responsibilities, connections, and diagnostics with the
    old graph. Inspect sources and coverage, then explore the candidate viewer.
    Changes in extraction can change derived records; review them rather than
    demanding byte-identical output between tool versions. Preserve authored IDs.
@@ -66,6 +66,9 @@ with the newer version exported before changing tools.
 
 An upgrade does not make an unsupported language or client wrapper discoverable.
 In particular, Java/Maven extraction is still unavailable in 0.2.0. Use reviewed
-knowledge and prepared flows for those paths; unsupported calls remain unknown.
+knowledge for those paths; unsupported calls remain unknown.
 The new request view does not establish live traffic or endpoint-specific database
 access. See [extraction coverage](EXTRACTION-COVERAGE.md).
+
+Rebuild generated artifacts after updating the tool. The viewer is served from the
+tool checkout and generated files in the target repo stay local.

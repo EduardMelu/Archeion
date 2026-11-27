@@ -99,13 +99,3 @@ export function startArtifactLoading(): () => void {
     clearTimeout(timer);
   };
 }
-
-export async function requestRebuild(bases: Record<string, string>): Promise<void> {
-  const response = await fetch("api/rebuild", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ bases }),
-  });
-  if (!response.ok) throw new Error(`The rebuild was refused (${response.status}).`);
-  await refreshArtifacts();
-}

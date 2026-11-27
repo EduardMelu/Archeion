@@ -13,7 +13,7 @@ const FRAGMENT_PART = /* glsl */ `
   uniform vec2 uSize;
   uniform vec3 uFill, uLine, uLineMain, uAccent, uMarkColor, uBlipColor;
   uniform float uAlpha, uLayer, uFillAlpha, uFocus, uContext, uGlow, uSelected;
-  uniform float uDashed, uNotch, uMark, uBlip, uPing, uShadow, uStyle, uBeacon, uTrace;
+  uniform float uDashed, uNotch, uMark, uBlip, uShadow, uTrace;
   varying vec2 vP;
 
   float sdBox(vec2 p, vec2 b) {
@@ -73,14 +73,7 @@ const FRAGMENT_PART = /* glsl */ `
     vec3 line = mix(mix(uLine, uLineMain, uContext), uAccent * uGlow, max(uFocus, head));
     over(color, line, stroke);
 
-    // Each eye reads the same geometry through its own instrument treatment.
-    if (uStyle > 2.5) {
-      vec2 beacon = vP - vec2(b.x - 34.0, b.y - 19.0);
-      float ring = 1.0 - smoothstep(px * 0.5, px * 1.5, abs(length(beacon) - 4.0));
-      over(color, uAccent * uGlow, ring * uFocus * uBeacon);
-    }
-
-    // "Has an inside": a chevron, since a plus would read as "added" beside Radar's diff counts.
+    // A chevron marks a part that can be opened.
     if (uNotch > 0.5) {
       vec2 q = vP - vec2(b.x - 14.0, -b.y + 14.0);
       float rise = abs(q.y);
@@ -102,17 +95,11 @@ const FRAGMENT_PART = /* glsl */ `
       over(color, uMarkColor, 1.0 - smoothstep(-px, px * 0.5, shape));
     }
 
-    // Radar: a solid blip for committed work and a hollow one for local work.
+    // Show the change marker.
     if (uBlip > 0.5) {
       float dot = length(vP - vec2(b.x - 15.0, -2.0)) - 4.5;
       float shape = uBlip < 1.5 ? dot : abs(dot + 0.9) - 0.9;
       over(color, uBlipColor, 1.0 - smoothstep(-px, px * 0.5, shape));
-    }
-
-    // Sonar: one ring, once.
-    if (uPing > 0.0 && uPing < 1.0) {
-      float wave = abs(d - uPing * 40.0) - px;
-      over(color, uAccent * uGlow, (1.0 - smoothstep(0.0, px, wave)) * (1.0 - uPing));
     }
 
     color.a *= uAlpha * uLayer;
@@ -149,10 +136,7 @@ export function partMaterial(layer: { value: number }): ShaderMaterial {
       uNotch: { value: 0 },
       uMark: { value: 0 },
       uBlip: { value: 0 },
-      uPing: { value: 0 },
       uShadow: { value: 0 },
-      uStyle: { value: 0 },
-      uBeacon: { value: 0 },
       uTrace: { value: 1 },
     },
   });
@@ -172,7 +156,7 @@ const VERTEX_RIBBON = /* glsl */ `
 
 const FRAGMENT_RIBBON = /* glsl */ `
   uniform vec3 uBase, uFocusColor;
-  uniform float uAlpha, uLayer, uFocus, uGlow, uDashed, uProgress, uLength, uPulse, uDraw;
+  uniform float uAlpha, uLayer, uFocus, uGlow, uDashed, uDraw;
   varying vec2 vLine;
   varying float vDistance;
 
@@ -187,21 +171,8 @@ const FRAGMENT_RIBBON = /* glsl */ `
     float drawn = 1.0 - smoothstep(front - 0.06, front, vLine.y);
     float tip = front < 1.0 ? smoothstep(front - 0.12, front - 0.03, vLine.y) * drawn : 0.0;
 
-    // The followed flow dyes the line as the token passes, and the tint stays.
-    float dye = 1.0 - smoothstep(uProgress - 0.004, uProgress + 0.004, vLine.y);
-    // Light trails the token, and cools once it lands. Above 1, it blooms in the dark theme.
-    float behind = (uProgress - vLine.y) * uLength;
-    float trail = uPulse * step(0.0, behind) * (1.0 - smoothstep(0.0, 110.0, behind));
-
-    // While a pulse is on this line, the stretch ahead of it stays unlit, even when selected,
-    // so the light visibly charges the line as it passes.
-    float carrying = step(0.0, uProgress) * step(uProgress, 1.0);
-    float ahead = carrying * smoothstep(uProgress - 0.004, uProgress + 0.004, vLine.y);
-    float lit = max(max(uFocus * (1.0 - ahead), dye), tip);
-    vec3 color = mix(uBase, uFocusColor * uGlow, lit);
-    color = mix(color, uFocusColor * uGlow * 1.9, trail * trail);
-
-    float alpha = body * dash * uLayer * drawn * mix(uAlpha, 1.0, max(dye, tip));
+    vec3 color = mix(uBase, uFocusColor * uGlow, max(uFocus, tip));
+    float alpha = body * dash * uLayer * drawn * mix(uAlpha, 1.0, tip);
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
@@ -224,9 +195,6 @@ export function ribbonMaterial(layer: { value: number }, draw: { value: number }
       uFocus: { value: 0 },
       uGlow: { value: 1 },
       uDashed: { value: 0 },
-      uProgress: { value: -0.01 },
-      uLength: { value: 1 },
-      uPulse: { value: 0 },
       uDraw: draw,
     },
   });
@@ -291,5 +259,4 @@ export function applyPartTheme(
   setColor(material, "uLineMain", theme.lineStrong);
   setColor(material, "uAccent", theme.accent);
   (material.uniforms.uGlow as { value: number }).value = theme.glow;
-  (material.uniforms.uStyle as { value: number }).value = theme.style;
 }

@@ -1,4 +1,4 @@
-// Turns supplied per-repo Git facts into the comparison the Radar eye reads.
+// Turns supplied per-repo Git facts into architecture comparison evidence.
 // Missing history or references stay `unavailable`: they never read as "nothing changed".
 import type {
   Commit,
@@ -103,7 +103,7 @@ export function compareRepos(input: CompareInput): Comparison {
       input.diagnose(
         "warning",
         "comparison-unavailable",
-        "This directory is not a Git repository, so Radar has no comparison for it.",
+        "This directory is not a Git repository, so no comparison is available.",
         { repo: repo.id },
       );
       continue;

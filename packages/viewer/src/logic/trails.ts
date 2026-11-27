@@ -1,4 +1,4 @@
-import type { HttpRequest, Trail, TrailStep } from "@archeion/core/contracts";
+import type { Trail, TrailStep } from "@archeion/core/contracts";
 import type { GraphIndex } from "./graphIndex";
 
 /** The parts a saved view is about, with the fingerprints that later reveal changes. */
@@ -6,36 +6,9 @@ export function captureTargets(
   index: GraphIndex,
   selected: string | null,
   scope: string | null,
-  extra: string[] = [],
 ): TrailStep["targets"] {
-  const ids = new Set([selected ?? scope, ...extra].filter((id): id is string => id !== null));
-  return [...ids].map((part) => ({
-    part,
-    fingerprint: index.parts.get(part)?.fingerprint ?? null,
-  }));
-}
-
-/** Legacy trails retain request context as a viewpoint, without inventing a prepared flow. */
-export function captureRequestViewpoint(
-  index: GraphIndex,
-  request: HttpRequest,
-  scope: string | null,
-  note: string,
-): Pick<TrailStep, "selected" | "flow" | "flowStep" | "note" | "targets"> {
-  const source = `${request.caller.repo}:${request.caller.file}${request.caller.line ? `:${request.caller.line}` : ""}`;
-  const context = `Request context: ${request.method} ${request.path} at ${source}. Saved as a map viewpoint; request selection is not restored.`;
-  const related = [
-    request.from,
-    request.target,
-    ...request.routes.map((route) => route.part),
-  ].filter((id): id is string => id !== null && index.parts.has(id));
-  return {
-    selected: null,
-    flow: null,
-    flowStep: null,
-    note: [note.trim(), context].filter(Boolean).join("\n\n"),
-    targets: captureTargets(index, null, scope, related),
-  };
+  const part = selected ?? scope;
+  return part === null ? [] : [{ part, fingerprint: index.parts.get(part)?.fingerprint ?? null }];
 }
 
 export type TargetStatus = "unchanged" | "changed" | "removed" | "unavailable";

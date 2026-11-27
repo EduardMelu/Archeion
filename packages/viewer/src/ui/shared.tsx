@@ -8,7 +8,7 @@ export function Frame(props: {
   secondary?: boolean;
   children: ReactNode;
   label?: string;
-  /** The active eye or the content already names this frame, so sight does not need the title. */
+  /** The content already names this frame, so sight does not need the title. */
   hideTitle?: boolean;
 }) {
   return (

@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { type PartVisual, partVisuals } from "../logic/emphasis";
 import type { GraphIndex } from "../logic/graphIndex";
 import { pathTo } from "../logic/graphIndex";
-import { activeTrace } from "../logic/requests";
 import { useStore } from "../store";
 import { KindIcon, Minus, Plus } from "./icons";
 import { Frame } from "./shared";
@@ -65,19 +64,12 @@ export function Outline({ grow }: { grow: boolean }) {
   const index = useStore((state) => state.index);
   const scope = useStore((state) => state.scope);
   const selection = useStore((state) => state.selection);
-  const eye = useStore((state) => state.eye);
-  const matches = useStore((state) => state.matches);
-  const flowId = useStore((state) => state.flowId);
-  const requestId = useStore((state) => state.requestId);
-  const flowStep = useStore((state) => state.flowStep);
   const selected = selection?.type === "part" ? selection.id : null;
 
   const visuals = useMemo(() => {
     if (!index) return new Map<string, PartVisual>();
-    const flow = activeTrace(index, flowId, requestId);
-    const request = index.graph.requests.find((item) => item.id === requestId) ?? null;
-    return partVisuals(index, { eye, scope, selected, matches, flow, flowStep, request });
-  }, [index, eye, scope, selected, matches, flowId, requestId, flowStep]);
+    return partVisuals(index, { scope, selected });
+  }, [index, scope, selected]);
 
   const open = useMemo(() => new Set(index && scope ? pathTo(index, scope) : []), [index, scope]);
   if (!index) return null;

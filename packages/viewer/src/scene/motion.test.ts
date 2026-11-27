@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approach, easeFlight, easeTravel, frameDelta, revealOf } from "./motion";
+import { approach, easeFlight, frameDelta, revealOf } from "./motion";
 
 describe("demand-rendered motion", () => {
   it("does not consume idle time as an animation frame", () => {
@@ -9,11 +9,9 @@ describe("demand-rendered motion", () => {
     expect(frameDelta(-1)).toBe(0);
   });
 
-  it("lands flights and pulses exactly on their target", () => {
-    for (const ease of [easeFlight, easeTravel]) {
-      expect(ease(0)).toBe(0);
-      expect(ease(1)).toBe(1);
-    }
+  it("lands a camera flight exactly on its target", () => {
+    expect(easeFlight(0)).toBe(0);
+    expect(easeFlight(1)).toBe(1);
     // A flight answers the click at once rather than easing in.
     expect(easeFlight(0.2)).toBeGreaterThan(0.5);
   });

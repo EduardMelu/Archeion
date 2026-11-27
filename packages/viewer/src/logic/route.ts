@@ -19,7 +19,7 @@ export function chamferRoute(points: Point[], radius: number): Point[] {
   return out;
 }
 
-export function routeLength(points: Point[]): number {
+function routeLength(points: Point[]): number {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
     const [ax, ay] = points[i - 1] as Point;
@@ -27,23 +27,6 @@ export function routeLength(points: Point[]): number {
     total += Math.hypot(bx - ax, by - ay);
   }
   return total;
-}
-
-/** The point a fraction of the way along a route. */
-export function pointAlong(points: Point[], fraction: number): Point {
-  const target = routeLength(points) * Math.min(1, Math.max(0, fraction));
-  let walked = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, ay] = points[i - 1] as Point;
-    const [bx, by] = points[i] as Point;
-    const length = Math.hypot(bx - ax, by - ay);
-    if (walked + length >= target && length > 0) {
-      const t = (target - walked) / length;
-      return [ax + (bx - ax) * t, ay + (by - ay) * t];
-    }
-    walked += length;
-  }
-  return points[points.length - 1] as Point;
 }
 
 export interface RibbonData {

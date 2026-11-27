@@ -34,6 +34,7 @@ export interface PartDeclaration {
   owner: string | null;
   code: string[];
   contract: string | null;
+  interface: string[];
   rules: string[];
   reuse: string[];
   topics: string[];
@@ -63,16 +64,6 @@ export interface LinkDeclaration {
   line: number;
 }
 
-export interface FlowDeclaration {
-  id: string;
-  name: string;
-  does: string;
-  steps: { from: string; verb: Verb; to: string; caption: string; line: number }[];
-  repo: string;
-  file: string;
-  line: number;
-}
-
 export interface PartProse {
   part: string;
   about: string | null;
@@ -88,7 +79,6 @@ export interface RepoKnowledge {
   contributions: Contribution[];
   prose: PartProse[];
   links: LinkDeclaration[];
-  flows: FlowDeclaration[];
   trails: Trail[];
   diagnostics: Diagnostic[];
 }
@@ -98,7 +88,6 @@ export const BUDGETS = {
   linesPerFile: 150,
   partsPerMap: 12,
   doesLength: 100,
-  flowSteps: 12,
 } as const;
 
 const partDeclarationSchema = z.strictObject({
@@ -110,6 +99,7 @@ const partDeclarationSchema = z.strictObject({
   owner: z.string().optional(),
   code: z.array(z.string()).default([]),
   contract: z.string().optional(),
+  interface: z.array(z.string().trim().min(1)).default([]),
   rules: z.array(z.string()).default([]),
   reuse: z.array(z.string()).default([]),
   topics: z.array(z.string()).default([]),
@@ -126,10 +116,6 @@ const mapBlockSchema = z.strictObject({
   parts: z.record(z.string().min(1), z.unknown()).default({}),
   contributes: z.record(z.string().min(1), z.unknown()).default({}),
   links: z.array(z.unknown()).default([]),
-});
-
-const flowBlockSchema = z.strictObject({
-  steps: z.array(z.unknown()),
 });
 
 const frontmatterSchema = z.looseObject({
@@ -238,7 +224,6 @@ export function parseKnowledge(
     contributions: [],
     prose: [],
     links: [],
-    flows: [],
     trails: [],
     diagnostics: [],
   };
@@ -252,7 +237,13 @@ export function parseKnowledge(
   ) => out.diagnostics.push({ severity, code, message, repo, file, line, part });
 
   const sorted = files
-    .filter((f) => f.path.startsWith(KNOWLEDGE_DIR) && f.path.endsWith(".md") && f.content !== null)
+    .filter(
+      (f) =>
+        f.path.startsWith(KNOWLEDGE_DIR) &&
+        !f.path.startsWith(`${KNOWLEDGE_DIR}flows/`) &&
+        f.path.endsWith(".md") &&
+        f.content !== null,
+    )
     .sort((a, b) => a.path.localeCompare(b.path));
 
   for (const { path, content } of sorted) {
@@ -292,10 +283,6 @@ export function parseKnowledge(
       out.ignore = front.data.ignore ?? [];
     }
 
-    if (path.startsWith(`${KNOWLEDGE_DIR}flows/`)) {
-      readFlow(path, sections, front.data, out, report);
-      continue;
-    }
     if (path.startsWith(`${KNOWLEDGE_DIR}trails/`)) {
       readTrail(path, sections, front.data, out, report);
       continue;
@@ -410,6 +397,7 @@ function readMap(
       owner: d.owner ?? null,
       code: d.code,
       contract: d.contract ?? null,
+      interface: d.interface,
       rules: d.rules,
       reuse: d.reuse,
       topics: d.topics,
@@ -464,96 +452,6 @@ function readMap(
       file: path,
       line,
     });
-  });
-}
-
-function readFlow(
-  path: string,
-  sections: Sections,
-  front: z.infer<typeof frontmatterSchema>,
-  out: RepoKnowledge,
-  report: (
-    severity: Diagnostic["severity"],
-    code: string,
-    message: string,
-    file: string,
-    line?: number | null,
-  ) => void,
-) {
-  const block = sections.blocks[0];
-  if (!front.id || !front.name || !block || sections.blocks.length !== 1) {
-    report(
-      "error",
-      "invalid-flow",
-      "A flow needs `id`, `name`, and one `archeion` steps block.",
-      path,
-      1,
-    );
-    return;
-  }
-  const counter = new LineCounter();
-  const doc = parseDocument(block.value, { lineCounter: counter });
-  if (doc.errors.length > 0) {
-    report(
-      "error",
-      "invalid-flow",
-      doc.errors[0]?.message ?? "Invalid flow block.",
-      path,
-      block.line,
-    );
-    return;
-  }
-  const parsedBlock = flowBlockSchema.safeParse(doc.toJS());
-  if (!parsedBlock.success) {
-    report("error", "invalid-flow", z.prettifyError(parsedBlock.error), path, block.line);
-    return;
-  }
-  const data = parsedBlock.data;
-  const stepNodes = doc.get("steps", true) as
-    | { items?: { range?: [number, number, number] }[] }
-    | undefined;
-  if (data.steps.length > BUDGETS.flowSteps) {
-    report(
-      "error",
-      "budget-steps",
-      `A flow has ${data.steps.length} steps; the limit is ${BUDGETS.flowSteps}.`,
-      path,
-      block.line,
-    );
-  }
-  const steps: FlowDeclaration["steps"] = [];
-  data.steps.forEach((raw, index) => {
-    const offset = stepNodes?.items?.[index]?.range?.[0];
-    const line = block.line + (offset === undefined ? 0 : counter.linePos(offset).line - 1);
-    const [expression, caption] = typeof raw === "string" ? raw.split("|", 2) : [];
-    const match = expression ? LINK.exec(expression.trim()) : null;
-    const verb = verbSchema.safeParse(match?.[2]);
-    if (!match || !verb.success) {
-      report(
-        "error",
-        "invalid-flow-step",
-        `Cannot read step: ${JSON.stringify(raw)}. Expected \`from verb to | caption\`.`,
-        path,
-        line,
-      );
-      return;
-    }
-    steps.push({
-      from: match[1] as string,
-      verb: verb.data,
-      to: match[3] as string,
-      caption: caption?.trim() ?? "",
-      line,
-    });
-  });
-  out.flows.push({
-    id: front.id,
-    name: front.name,
-    does: sections.about ?? "",
-    steps,
-    repo: out.repo,
-    file: path,
-    line: 1,
   });
 }
 

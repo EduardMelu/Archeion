@@ -52,6 +52,11 @@ mkdirSync(new URL("docs/", dist));
 for (const file of guides) {
   cpSync(new URL(`../../docs/${file}`, root), new URL(`docs/${file}`, dist));
 }
+for (const name of ["archeion-atlas", "archeion-onboard"]) {
+  const file = `skills/${name}/SKILL.md`;
+  mkdirSync(new URL(`skills/${name}/`, dist), { recursive: true });
+  cpSync(new URL(`../../${file}`, root), new URL(file, dist));
+}
 // Keep consumer guides local; link the source-only artwork and contributor documents upstream.
 const repository = pkg.repository.url.replace(/^git\+/, "").replace(/\.git$/, "");
 const localLinks = new Set([
