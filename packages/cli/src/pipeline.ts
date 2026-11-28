@@ -44,22 +44,21 @@ const SKIP_DIRS = new Set([
 
 export class WorkspaceError extends Error {}
 
-async function listFiles(dir: string): Promise<string[]> {
+export async function listFiles(dir: string): Promise<string[]> {
   const tracked = await git(dir, ["ls-files", "-co", "--exclude-standard", "-z"]);
   if (tracked.ok) return tracked.stdout.split("\0").filter(Boolean);
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(dir, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"),
-    )
-    .filter(
-      (file) =>
-        !file
-          .split("/")
-          .slice(0, -1)
-          .some((segment) => SKIP_DIRS.has(segment)),
-    );
+  const files: string[] = [];
+  const pending = [""];
+  while (pending.length > 0) {
+    const folder = pending.pop() ?? "";
+    const entries = await readdir(path.join(dir, folder), { withFileTypes: true });
+    for (const entry of entries) {
+      const name = path.posix.join(folder, entry.name);
+      if (entry.isFile()) files.push(name);
+      if (entry.isDirectory() && !SKIP_DIRS.has(entry.name)) pending.push(name);
+    }
+  }
+  return files;
 }
 
 async function readFiles(dir: string, only?: (file: string) => boolean): Promise<SourceFile[]> {

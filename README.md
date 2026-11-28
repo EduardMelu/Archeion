@@ -63,14 +63,16 @@ built, run these commands from the project directory.
 
 ```sh
 node ../Archeion/packages/cli/dist/cli.js init -C .
-# Replace the starter note with modules backed by your source.
+# Review the starter map in .archeion/system.md.
 node ../Archeion/packages/cli/dist/cli.js check -C .
 node ../Archeion/packages/cli/dist/cli.js view -C .
 ```
 
-Start with a few cohesive modules. For each, record its purpose, public interface,
-and the rules someone needs to change it safely. Commit reviewed `.archeion/`
-notes and keep generated graphs and viewer files local.
+`init` creates a bounded draft hierarchy from visible source folders. Open a
+part with children in **Parts** to go inside it. Review the draft and group the
+code into cohesive modules. For each, record its purpose, public interface and
+the rules someone needs to change it safely. Commit reviewed `.archeion/` notes
+and keep generated graphs and viewer files local.
 
 The [onboarding guide](docs/AGENT-ONBOARDING.md) includes an example module,
 skills for authoring and exploring, and setup for a multi-repository workspace.

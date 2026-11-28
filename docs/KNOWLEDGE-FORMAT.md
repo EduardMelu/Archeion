@@ -67,6 +67,7 @@ parts:
   orders-service:
     kind: service          # required; see the contract for the list
     name: Orders service   # default: the id in title case
+    draft: true            # optional; marks a source-derived starter part
     does: One line, at most 100 characters
     tech: ASP.NET Core
     parent: commerce       # default: the part this file describes, else top level
@@ -86,6 +87,11 @@ links:
   - orders-service calls payment-gateway via POST /charges
 ```
 ````
+
+A part with `draft: true` displays as extracted in Atlas. The initializer uses
+this flag on its proposed source groupings. Review each part against the code,
+then remove the flag when the declaration describes a responsibility you have
+verified. Declarations without the flag retain their reviewed provenance.
 
 Link grammar: `<from> <verb> <to> [via <detail>]`, where the verb is `calls`, `reads`, `writes`, `publishes`, `consumes`, or `uses`. A reference to an id no repository declares becomes a visible unknown stub and an `unresolved-ref` warning. It is never dropped.
 

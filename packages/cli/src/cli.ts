@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { existsSync, watch } from "node:fs";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   type Diagnostic,
@@ -12,10 +12,9 @@ import {
 } from "@archeion/core";
 import { Command } from "commander";
 import { renderContext } from "./context";
+import { initRepository } from "./init";
 import {
   artifactsDir,
-  GENERATED_DIR,
-  LOCAL_VIEWER_DIR,
   runBuild,
   TOOL_VERSION,
   WorkspaceError,
@@ -59,37 +58,15 @@ program
 
 program
   .command("init")
-  .description("Create a starter knowledge folder. Existing files are preserved.")
+  .description("Create a draft source-folder map. Existing knowledge is preserved.")
   .option("-C, --dir <dir>", "repository directory", ".")
   .action(async (options: { dir: string }) => {
-    const root = path.resolve(options.dir);
-    const system = path.join(root, ".archeion", "system.md");
-    if (existsSync(system)) {
-      console.log(`${system} already exists; kept its contents.`);
-    } else {
-      await mkdir(path.dirname(system), { recursive: true });
-      const id = path
-        .basename(root)
-        .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, "-");
-      await writeFile(
-        system,
-        `---\narcheion: 1\nid: ${id}\nname: ${path.basename(root)}\n---\n# ${path.basename(root)}\n\nOne line saying what this repository is for.\n\n## Map\n\n\`\`\`archeion\nparts:\n  ${id}:\n    kind: service\n    does: What this part is responsible for, in one line.\n    code: ["src/**"]\nlinks: []\n\`\`\`\n`,
-      );
-      console.log(`Created ${system}. Review it with the code it describes before committing.`);
-    }
-    const ignoreFile = path.join(root, ".gitignore");
-    const ignore = await readFile(ignoreFile, "utf8").catch(() => "");
-    const rules = new Set(ignore.split(/\r?\n/).map((line) => line.trim()));
-    const missing = [GENERATED_DIR, LOCAL_VIEWER_DIR]
-      .filter((dir) => !rules.has(`${dir}/`) && !rules.has(`/${dir}/`))
-      .map((dir) => `/${dir}/`);
-    if (missing.length > 0) {
-      await appendFile(
-        ignoreFile,
-        `${ignore && !ignore.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
-      );
-    }
+    const { file, created } = await initRepository(options.dir).catch(fail);
+    console.log(
+      created
+        ? `Created ${file}. Open with \`archeion view\` and review the draft parts before committing.`
+        : `${file} already exists; kept its contents.`,
+    );
   });
 
 program

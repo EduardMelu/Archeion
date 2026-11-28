@@ -13,8 +13,9 @@ parts:
   commands:
     kind: module
     name: Commands
-    does: Initializes knowledge and routes validation, builds, exploration, and trail imports
-    code: ["packages/cli/src/cli.ts"]
+    does: Seeds draft knowledge and routes validation, builds, exploration, and trail imports
+    code: ["packages/cli/src/cli.ts", "packages/cli/src/init.ts"]
+    rules: ["Seed a bounded folder hierarchy and preserve existing knowledge on init."]
     tech: commander
   module-context:
     kind: module

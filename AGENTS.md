@@ -58,8 +58,9 @@ Read the code a declaration describes. Keep IDs explicit and stable, one declari
 map block per ID across a workspace, and `code` globs relative to their repository.
 Prefer small system and part files with concrete `does`, `rules`, and `reuse` notes.
 
-`init` creates a starter `system.md` and adds ignore rules for local output.
-Review and replace its placeholders. Do not commit `.archeion/.generated/` or put
+`init` creates a draft folder hierarchy in `system.md` and adds ignore rules for local output.
+Review its grouping and remove draft flags once each part is reviewed.
+Do not commit `.archeion/.generated/` or put
 secrets in knowledge. Run `check`, inspect warnings, and review the map and diff
 before committing. Do not publish or push consumer knowledge without authorization.
 

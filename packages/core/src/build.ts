@@ -122,7 +122,7 @@ function fromDeclaration(d: PartDeclaration): MutablePart {
     resource: d.resource,
     dependencies: [],
     evidence: [{ kind: "knowledge", repo: d.repo, file: d.file, line: d.line, detail: null }],
-    provenance: "reviewed",
+    provenance: d.draft ? "extracted" : "reviewed",
     fingerprint: "",
     contract: d.contract ? { repo: d.repo, path: d.contract } : null,
     httpTargets: d.httpTargets,

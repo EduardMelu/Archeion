@@ -41,12 +41,21 @@ layout, entry points, contracts, manifests, and deployment configuration.
 node ../Archeion/packages/cli/dist/cli.js init -C .
 ```
 
-`init` creates a placeholder `.archeion/system.md` (it keeps an existing one) and
-adds Git ignore rules for `.archeion/.generated/` and `.archeion/viewer/`.
+`init` creates a draft `.archeion/system.md` from existing source folders and
+adds Git ignore rules for `.archeion/.generated/` and `.archeion/viewer/`. It
+preserves an existing `system.md` or `workspace.yaml`.
 The viewer runs from the tool checkout. Commit reviewed notes and the ignore rules
 in the target repo. Keep generated files and any local viewer copy out of Git.
-Replace the placeholder with a few parts. Match the example's globs, calls, and
-module rules to the actual source.
+
+The starter map groups source filenames up to four directories deep. It shows
+up to six children per folder and sixteen parts overall, with child slots spread
+across visible folders. Git ignore rules apply when Git file discovery is
+available. Flat projects stay flat. In Atlas, only parts with declared children
+open to another level. Code globs attach source evidence and do not create children.
+
+Replace folder groups with reviewed responsibilities where needed. Match the
+example's globs, calls and rules to the source, and remove `draft: true` once a
+part is reviewed. Add deeper reviewed modules with `parent` or part files.
 
 ````markdown
 ---

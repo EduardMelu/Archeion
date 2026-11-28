@@ -28,6 +28,7 @@ export interface PartDeclaration {
   parent: string | null;
   name: string;
   kind: z.infer<typeof partKindSchema>;
+  draft: boolean;
   does: string;
   about: string | null;
   tech: string | null;
@@ -94,6 +95,7 @@ const partDeclarationSchema = z.strictObject({
   kind: partKindSchema,
   name: z.string().min(1).optional(),
   parent: z.string().min(1).optional(),
+  draft: z.boolean().default(false),
   does: z.string().default(""),
   tech: z.string().optional(),
   owner: z.string().optional(),
@@ -391,6 +393,7 @@ function readMap(
       parent: d.parent ?? owner,
       name: d.name ?? titleCase(id),
       kind: d.kind,
+      draft: d.draft,
       does: d.does,
       about: null,
       tech: d.tech ?? null,

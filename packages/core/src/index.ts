@@ -13,6 +13,7 @@ export * from "./contracts";
 export { isManifest } from "./extract/documents";
 export { type Grammars, type LoadedParsers, loadParsers } from "./extract/syntax";
 export {
+  BUDGETS,
   KNOWLEDGE_DIR,
   parseKnowledge,
   type SourceFile,

@@ -78,6 +78,22 @@ async function requestGraph(options: {
   });
 }
 
+describe("draft parts", () => {
+  it("keeps source-backed draft parts extracted until their declaration is reviewed", async () => {
+    const draft = backend.replace("kind: api", "kind: api\n    draft: true");
+    const routes = 'app.MapGet("/api/status", Status);';
+    const generated = await requestGraph({ calls: "", routes, backendMap: draft });
+    const reviewed = await requestGraph({ calls: "", routes });
+    const draftPart = generated.parts.find((part) => part.id === "api");
+    const reviewedPart = reviewed.parts.find((part) => part.id === "api");
+
+    expect(generated.diagnostics.some((diagnostic) => diagnostic.severity === "error")).toBe(false);
+    expect(draftPart?.provenance).toBe("extracted");
+    expect(reviewedPart?.provenance).toBe("both");
+    expect(draftPart?.evidence).toEqual(reviewedPart?.evidence);
+  });
+});
+
 describe("HTTP requests in the generated graph", () => {
   it("catalogs supported endpoints even when no extracted request calls them", async () => {
     const graph = await requestGraph({
